@@ -115,6 +115,7 @@ createdb muninn_dev
 createdb muninn_test
 
 cp .env.example .env          # edit DATABASE_URL, SECRET_KEY, SMTP_* as needed
+                              # for local dev also set FLASK_ENV=development, FLASK_DEBUG=True
 flask db upgrade             # run all migrations
 flask run
 ```
@@ -127,11 +128,11 @@ All configuration is via environment variables (`.env` file loaded automatically
 
 | Variable | Description | Default |
 |----------|-------------|---------|
-| `SECRET_KEY` | Flask session signing key — **change this in production** | `dev-secret-key-change-in-production` |
+| `SECRET_KEY` | Flask session signing key. **Required in production**: the app refuses to start with a missing or placeholder value | — |
 | `DATABASE_URL` | PostgreSQL connection string | `postgresql://muninn:muninn_pass@localhost:5432/muninn_dev` |
 | `TEST_DATABASE_URL` | Test database | `postgresql://muninn:muninn_pass@localhost:5432/muninn_test` |
-| `FLASK_ENV` | `development` / `production` | `development` |
-| `FLASK_DEBUG` | Debug mode (disables scheduler guard) | `True` |
+| `FLASK_ENV` | `development` / `production` | `production` in Docker and `.env.example` |
+| `FLASK_DEBUG` | Debug mode with auto-reload and the Werkzeug debugger. The debugger allows code execution, so only enable it on a trusted machine | `False` |
 | `FLASK_HOST` | Bind address | `0.0.0.0` |
 | `FLASK_PORT` | Port | `5000` |
 | `LOG_LEVEL` | Logging level | `INFO` |

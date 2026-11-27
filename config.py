@@ -28,6 +28,14 @@ def get_env_int(key: str, default: int) -> int:
 DB_CONNECT_ARGS = {'options': '-c timezone=UTC'}
 
 
+# Placeholder keys shipped in this repo (config default, .env.example, start.sh).
+INSECURE_SECRET_KEYS = {
+    None, '',
+    'dev-secret-key-change-in-production',
+    'your-super-secret-key-change-this-in-production',
+}
+
+
 class Config:
     """Base configuration class."""
 
@@ -169,6 +177,14 @@ class ProductionConfig(Config):
     def init_app(cls, app):
         """Initialize production application."""
         Config.init_app(app)
+
+        # Anyone who knows SECRET_KEY can forge session cookies (log in as any
+        # user), and these values are published in this repository.
+        if app.config.get('SECRET_KEY') in INSECURE_SECRET_KEYS:
+            raise RuntimeError(
+                "SECRET_KEY is missing or set to a public placeholder. Set a random "
+                "value in .env, e.g. python -c 'import secrets; print(secrets.token_hex(32))'"
+            )
 
         # Production logging
         import logging

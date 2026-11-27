@@ -9,13 +9,16 @@ services:
       dockerfile: ./docker/Dockerfile
     ports:
       - "${MUNINN_PORT:-5000}:5000"
+    # FLASK_ENV, FLASK_DEBUG, SECRET_KEY, LOG_LEVEL, TIMEZONE, SMTP_* come from
+    # ../.env (env_file below). Don't set them here: values in `environment:`
+    # override env_file, and `${VAR:-default}` is interpolated from docker/.env,
+    # not the repo-root .env, so your settings would be silently replaced.
+    # Defaults when unset: production mode, debug off (the Werkzeug debugger
+    # allows code execution, so only enable FLASK_DEBUG=true on a trusted
+    # machine). Production refuses to start without a real SECRET_KEY.
     environment:
-      FLASK_ENV:    ${FLASK_ENV:-development}
-      FLASK_DEBUG:  ${FLASK_DEBUG:-true}
       FLASK_HOST:   "0.0.0.0"
       FLASK_PORT:   "5000"
-      SECRET_KEY:   ${SECRET_KEY:-dev-secret-key-change-in-production}
-      LOG_LEVEL:    ${LOG_LEVEL:-INFO}
       DATABASE_URL: >-
         postgresql://muninn_user:${POSTGRES_PASSWORD:-muninn_pass}@postgres:5432/muninn_dev
     env_file:

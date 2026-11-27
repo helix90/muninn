@@ -30,18 +30,27 @@ def init_db_command():
 
 
 @click.command('seed-db')
+@click.option('--username', default='admin', show_default=True, help='Username for the sample user')
+@click.option('--email', default='admin@muninn.local', show_default=True, help='Email for the sample user')
+@click.option('--password', default=None,
+              help='Password for the sample user (default: randomly generated and printed once)')
 @with_appcontext
-def seed_db_command():
+def seed_db_command(username, email, password):
     """Seed the database with sample data."""
+    import secrets
     try:
+        if User.query.filter_by(username=username).first():
+            click.echo(f'User {username} already exists; not seeding.', err=True)
+            raise click.Abort()
+
+        generated = password is None
+        if generated:
+            password = secrets.token_urlsafe(12)
+
         click.echo('Seeding database with sample data...')
-        
+
         # Create sample user
-        user = User(
-            username='admin',
-            email='admin@muninn.local',
-            password='admin123456'
-        )
+        user = User(username=username, email=email, password=password)
         db.session.add(user)
         db.session.flush()  # Get the user ID
         
@@ -95,7 +104,12 @@ def seed_db_command():
         
         db.session.commit()
         click.echo('Database seeded successfully!')
-        
+        if generated:
+            click.echo(f'Sample user: {username} / password: {password}')
+            click.echo('This password is shown only once. Change it under Settings after logging in.')
+
+    except click.Abort:
+        raise
     except Exception as e:
         db.session.rollback()
         click.echo(f'Error seeding database: {e}', err=True)

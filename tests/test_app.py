@@ -19,6 +19,7 @@ def isolated_production(monkeypatch, restore_scheduler):
     monkeypatch.setattr(config['production'], 'SQLALCHEMY_DATABASE_URI',
                         config['testing'].SQLALCHEMY_DATABASE_URI)
     monkeypatch.setattr(scheduler, 'start', lambda paused=False: None)
+    monkeypatch.setattr(config['production'], 'SECRET_KEY', 'test-only-' + 'x' * 32)
 
 
 class TestAppFactory:
@@ -67,6 +68,41 @@ class TestAppFactory:
         app = create_app()
         assert app.logger is not None
         assert len(app.logger.handlers) > 0
+
+
+class TestProductionSecretKey:
+    """Production must refuse to start with a missing or published SECRET_KEY."""
+
+    @pytest.mark.parametrize('key', [
+        None, '',
+        'dev-secret-key-change-in-production',
+        'your-super-secret-key-change-this-in-production',
+    ])
+    def test_refuses_insecure_secret_key(self, monkeypatch, isolated_production, key):
+        monkeypatch.setattr(config['production'], 'SECRET_KEY', key)
+        with pytest.raises(RuntimeError, match='SECRET_KEY'):
+            create_app('production')
+
+    def test_accepts_real_secret_key(self, isolated_production):
+        app = create_app('production')
+        assert app.config['SECRET_KEY'].startswith('test-only-')
+
+
+class TestDebugDefaults:
+    """The Werkzeug debugger must be opt-in."""
+
+    def test_run_py_debug_defaults_off(self):
+        import pathlib
+        src = (pathlib.Path(__file__).resolve().parent.parent / 'run.py').read_text()
+        assert "os.environ.get('FLASK_DEBUG', 'False')" in src
+
+    def test_compose_does_not_override_env_file_settings(self):
+        import pathlib
+        compose = (pathlib.Path(__file__).resolve().parent.parent
+                   / 'docker' / 'docker-compose.yml').read_text()
+        env_block = compose.split('environment:', 1)[1].split('env_file:', 1)[0]
+        for var in ('FLASK_DEBUG', 'FLASK_ENV', 'SECRET_KEY'):
+            assert f'{var}:' not in env_block, f'{var} in environment: would override .env'
 
 
 class TestConfiguration:

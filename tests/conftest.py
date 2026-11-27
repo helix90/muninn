@@ -299,3 +299,14 @@ def sample_events(app, test_job):
         db.session.commit()
 
         yield events
+
+
+@pytest.fixture
+def restore_scheduler():
+    """Snapshot and restore the global scheduler so tests that call
+    scheduler.init_app() (directly or via create_app('production')) don't
+    leak state into later tests."""
+    from app.scheduler import scheduler
+    saved = (scheduler.app, scheduler.scheduler, scheduler.agent_service)
+    yield scheduler
+    scheduler.app, scheduler.scheduler, scheduler.agent_service = saved

@@ -8,6 +8,19 @@ from app import create_app
 from config import config
 
 
+@pytest.fixture
+def isolated_production(monkeypatch, restore_scheduler):
+    """Let create_app('production') run without touching real infrastructure.
+
+    Points production config at the test database and stops the scheduler
+    from starting (it would otherwise load and run agents from that DB).
+    """
+    from app.scheduler import scheduler
+    monkeypatch.setattr(config['production'], 'SQLALCHEMY_DATABASE_URI',
+                        config['testing'].SQLALCHEMY_DATABASE_URI)
+    monkeypatch.setattr(scheduler, 'start', lambda: None)
+
+
 class TestAppFactory:
     """Test the application factory."""
     
@@ -16,7 +29,9 @@ class TestAppFactory:
         app = create_app()
         assert app.config['DEBUG'] is True
         assert app.config['TESTING'] is False
-        assert app.config['SECRET_KEY'] == 'your-super-secret-key-change-this-in-production'
+        # Value comes from SECRET_KEY in the environment/.env, so only check it is wired through
+        assert app.config['SECRET_KEY'] == config['default'].SECRET_KEY
+        assert app.config['SECRET_KEY']
     
     def test_create_app_development_config(self):
         """Test app creation with development configuration."""
@@ -30,21 +45,17 @@ class TestAppFactory:
         assert app.config['DEBUG'] is True
         assert app.config['TESTING'] is True
     
-    def test_create_app_production_config(self):
+    def test_create_app_production_config(self, isolated_production):
         """Test app creation with production configuration."""
-        from app.scheduler import scheduler
         app = create_app('production')
         assert app.config['DEBUG'] is False
         assert app.config['TESTING'] is False
-        scheduler.stop()
 
-    def test_create_app_with_env_var(self, monkeypatch):
+    def test_create_app_with_env_var(self, monkeypatch, isolated_production):
         """Test app creation using environment variable."""
-        from app.scheduler import scheduler
         monkeypatch.setenv('FLASK_ENV', 'production')
         app = create_app()
         assert app.config['DEBUG'] is False
-        scheduler.stop()
     
     def test_app_has_blueprints(self):
         """Test that the app has registered blueprints."""

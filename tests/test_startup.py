@@ -61,13 +61,13 @@ class TestExtensionInitialization:
         assert login_manager.login_view == 'auth.login'
         assert login_manager.login_message_category == 'info'
 
-    def test_scheduler_initialized(self):
-        """Test that the scheduler is initialized."""
+    def test_scheduler_initialized(self, restore_scheduler):
+        """init_app builds the scheduler but, in testing mode, does not start it."""
         app = create_app('testing')
-        from app.scheduler import scheduler
-        assert scheduler is not None
-        # In testing mode, scheduler should not auto-start
+        scheduler = restore_scheduler
+        scheduler.init_app(app)
         assert scheduler.scheduler is not None
+        assert not scheduler.scheduler.running
 
     def test_all_extensions_initialized_in_order(self):
         """Test that all extensions initialize without errors."""
@@ -191,10 +191,11 @@ class TestSchedulerInitialization:
         if scheduler.scheduler:
             assert not scheduler.scheduler.running
 
-    def test_scheduler_jobstore_configured(self):
+    def test_scheduler_jobstore_configured(self, restore_scheduler):
         """Test that scheduler has PostgreSQL jobstore configured."""
         app = create_app('testing')
-        from app.scheduler import scheduler
+        scheduler = restore_scheduler
+        scheduler.init_app(app)
         assert scheduler.scheduler is not None
         # Check that jobstore was added
         assert 'default' in scheduler.scheduler._jobstores

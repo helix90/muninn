@@ -4,11 +4,12 @@ Tests for source agents (RSSAgent, WebFetchAgent, SchedulerAgent, JabberListener
 
 import pytest
 from unittest.mock import Mock, patch, MagicMock
-from datetime import datetime, timedelta
+from datetime import timedelta
 from app.extensions import db
 from app.agents.types import RSSAgent, WebFetchAgent, SchedulerAgent, JabberListenerAgent
 from app.agents import agent_registry
 from app.models import Event
+from app.utils.timezone import utcnow
 
 
 @pytest.fixture
@@ -91,7 +92,7 @@ class TestRSSAgent:
 
         # Create mock entry with published_parsed
         import time
-        published_time = datetime.utcnow() - timedelta(hours=1)
+        published_time = utcnow() - timedelta(hours=1)
         published_parsed = time.strptime(published_time.isoformat()[:19], '%Y-%m-%dT%H:%M:%S')
 
         # Use dict-like objects for entries (feedparser returns dicts)
@@ -145,11 +146,11 @@ class TestRSSAgent:
         import time
 
         # Old entry (10 days ago)
-        old_time = datetime.utcnow() - timedelta(days=10)
+        old_time = utcnow() - timedelta(days=10)
         old_parsed = time.strptime(old_time.isoformat()[:19], '%Y-%m-%dT%H:%M:%S')
 
         # New entry (1 hour ago)
-        new_time = datetime.utcnow() - timedelta(hours=1)
+        new_time = utcnow() - timedelta(hours=1)
         new_parsed = time.strptime(new_time.isoformat()[:19], '%Y-%m-%dT%H:%M:%S')
 
         # Use dict-like objects for entries
@@ -475,7 +476,6 @@ class TestJabberListenerAgent:
         )
 
         # Mock a direct message in the queue with correct structure
-        from datetime import datetime
         msg_data = {
             'payload': {
                 'body': 'Hello bot!',
@@ -485,7 +485,7 @@ class TestJabberListenerAgent:
                 'subject': None
             },
             'metadata': {
-                'received_at': datetime.utcnow().isoformat(),
+                'received_at': utcnow().isoformat(),
                 'message_type': 'direct',
                 'agent_jid': 'bot@jabber.example.com'
             }
@@ -525,7 +525,6 @@ class TestJabberListenerAgent:
         )
 
         # Mock a group chat message in the queue with correct structure
-        from datetime import datetime
         msg_data = {
             'payload': {
                 'body': 'Meeting at 3pm',
@@ -535,7 +534,7 @@ class TestJabberListenerAgent:
                 'subject': None
             },
             'metadata': {
-                'received_at': datetime.utcnow().isoformat(),
+                'received_at': utcnow().isoformat(),
                 'message_type': 'groupchat',
                 'room': 'room@conference.example.com',
                 'agent_jid': 'bot@jabber.example.com'
@@ -573,7 +572,6 @@ class TestJabberListenerAgent:
             user_id=test_job.user_id
         )
 
-        from datetime import datetime
 
         # Add multiple messages to queue with correct structure
         messages = [
@@ -586,7 +584,7 @@ class TestJabberListenerAgent:
                     'subject': None
                 },
                 'metadata': {
-                    'received_at': datetime.utcnow().isoformat(),
+                    'received_at': utcnow().isoformat(),
                     'message_type': 'direct',
                     'agent_jid': 'bot@jabber.example.com'
                 }
@@ -600,7 +598,7 @@ class TestJabberListenerAgent:
                     'subject': None
                 },
                 'metadata': {
-                    'received_at': datetime.utcnow().isoformat(),
+                    'received_at': utcnow().isoformat(),
                     'message_type': 'direct',
                     'agent_jid': 'bot@jabber.example.com'
                 }
@@ -614,7 +612,7 @@ class TestJabberListenerAgent:
                     'subject': None
                 },
                 'metadata': {
-                    'received_at': datetime.utcnow().isoformat(),
+                    'received_at': utcnow().isoformat(),
                     'message_type': 'groupchat',
                     'room': 'room@conference.example.com',
                     'agent_jid': 'bot@jabber.example.com'

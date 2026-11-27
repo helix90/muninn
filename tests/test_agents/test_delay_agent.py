@@ -1,13 +1,14 @@
 """Tests for DelayAgent."""
 
 import pytest
-from datetime import datetime, timedelta
+from datetime import timedelta
 from unittest.mock import patch
 
 from app.agents.types.delay_agent import DelayAgent
 from app.agents.registry import agent_registry
 from app.models import Event, DelayedEvent
 from app.extensions import db
+from app.utils.timezone import utcnow
 
 
 @pytest.fixture
@@ -104,7 +105,7 @@ class TestDelayAgentBuffering:
         assert stored[0].released is False
 
     def test_release_at_is_in_the_future(self, test_job, db_session):
-        before = datetime.utcnow()
+        before = utcnow()
         agent = DelayAgent(
             agent_id=test_job.id, config={'delay_minutes': 15},
             user_id=test_job.user_id, db_session=db_session,
@@ -139,7 +140,7 @@ class TestDelayAgentRelease:
         return row
 
     def test_scheduled_run_releases_ready_events(self, test_job, db_session):
-        past = datetime.utcnow() - timedelta(minutes=5)
+        past = utcnow() - timedelta(minutes=5)
         self._seed_delayed(db_session, test_job.id, {'msg': 'ready'}, past)
 
         agent = DelayAgent(
@@ -151,7 +152,7 @@ class TestDelayAgentRelease:
         assert events[0].payload == {'msg': 'ready'}
 
     def test_not_yet_ready_events_not_released(self, test_job, db_session):
-        future = datetime.utcnow() + timedelta(hours=1)
+        future = utcnow() + timedelta(hours=1)
         self._seed_delayed(db_session, test_job.id, {'msg': 'not yet'}, future)
 
         agent = DelayAgent(
@@ -162,7 +163,7 @@ class TestDelayAgentRelease:
         assert events == []
 
     def test_already_released_not_emitted_again(self, test_job, db_session):
-        past = datetime.utcnow() - timedelta(minutes=10)
+        past = utcnow() - timedelta(minutes=10)
         self._seed_delayed(db_session, test_job.id, {'msg': 'done'}, past, released=True)
 
         agent = DelayAgent(
@@ -173,7 +174,7 @@ class TestDelayAgentRelease:
         assert events == []
 
     def test_released_flag_set_after_release(self, test_job, db_session):
-        past = datetime.utcnow() - timedelta(minutes=5)
+        past = utcnow() - timedelta(minutes=5)
         row = self._seed_delayed(db_session, test_job.id, {'x': 1}, past)
 
         agent = DelayAgent(
@@ -201,7 +202,7 @@ class TestDelayAgentRelease:
         agent.check([_event(test_job, {'value': 42})])
         # Force release time to the past
         row = db_session.query(DelayedEvent).filter_by(agent_id=test_job.id).first()
-        row.release_at = datetime.utcnow() - timedelta(seconds=1)
+        row.release_at = utcnow() - timedelta(seconds=1)
         db_session.commit()
 
         # Release

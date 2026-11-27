@@ -5,11 +5,12 @@ Tests for IMAP Agent
 import pytest
 import imaplib
 from unittest.mock import Mock, patch, MagicMock
-from datetime import datetime, timedelta
+from datetime import timedelta
 
 from app.extensions import db
 from app.agents.types.imap_agent import IMAPAgent
 from app.agents.registry import agent_registry
+from app.utils.timezone import utcnow
 
 
 @pytest.fixture
@@ -208,7 +209,7 @@ class TestIMAPAgentFetch:
         agent = IMAPAgent(agent_id=test_job.id, config=config, user_id=test_job.user_id, db_session=db.session)
 
         # Simulate previous run
-        agent.memory.set('last_sync_at', datetime.utcnow().isoformat())
+        agent.memory.set('last_sync_at', utcnow().isoformat())
 
         events = agent.fetch()
 

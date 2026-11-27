@@ -1,5 +1,5 @@
 """Health dashboard views"""
-from datetime import datetime, timedelta
+from datetime import timedelta
 from flask import render_template, jsonify
 from flask_login import login_required, current_user
 from app.health import health_bp
@@ -7,6 +7,7 @@ from app.extensions import db
 from app.models import Job, AgentRun, AlertLog
 from app.services.health_service import compute_health, get_fleet_summary, sweep_all_agents
 import logging
+from app.utils.timezone import utcnow
 
 logger = logging.getLogger(__name__)
 
@@ -33,7 +34,7 @@ def dashboard():
     summary = get_fleet_summary(current_user.id, db.session)
 
     # Attach recent run counts for display
-    window = datetime.utcnow() - timedelta(days=7)
+    window = utcnow() - timedelta(days=7)
     for agent in agents:
         recent_runs = (
             db.session.query(AgentRun)

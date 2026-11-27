@@ -8,7 +8,6 @@ extraction modes. Uses jsonpath-ng library for standard JSONPath syntax.
 
 import logging
 from typing import Any, Dict, List, Optional
-from datetime import datetime
 
 from jsonpath_ng import parse
 from jsonpath_ng.exceptions import JsonPathParserError
@@ -16,6 +15,7 @@ from jsonpath_ng.exceptions import JsonPathParserError
 from app.agents.base import TransformAgent
 from app.agents.registry import register_agent
 from app.models import Event
+from app.utils.timezone import utcnow
 
 logger = logging.getLogger(__name__)
 
@@ -194,7 +194,7 @@ class JSONPathAgent(TransformAgent):
                     metadata={
                         'source_event_id': event.id,
                         'transformer': 'jsonpath',
-                        'extracted_at': datetime.utcnow().isoformat(),
+                        'extracted_at': utcnow().isoformat(),
                         'extraction_mode': 'simple' if 'path' in self.config else 'multi-field'
                     }
                 )

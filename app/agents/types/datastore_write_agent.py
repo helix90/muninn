@@ -9,6 +9,7 @@ from app.agents.base import ActionAgent
 from app.agents.registry import register_agent
 from app.models import Event, DataStore
 from app.extensions import db
+from app.utils.timezone import utcnow
 
 logger = logging.getLogger(__name__)
 
@@ -90,7 +91,6 @@ class DataStoreWriteAgent(ActionAgent):
 
     def _upsert(self, session, key: str, value: Any) -> None:
         from sqlalchemy.dialects.postgresql import insert as pg_insert
-        from datetime import datetime
 
         stmt = (
             pg_insert(DataStore)
@@ -99,12 +99,12 @@ class DataStoreWriteAgent(ActionAgent):
                 namespace=self.namespace,
                 key=key,
                 value=value,
-                created_at=datetime.utcnow(),
-                updated_at=datetime.utcnow(),
+                created_at=utcnow(),
+                updated_at=utcnow(),
             )
             .on_conflict_do_update(
                 index_elements=['user_id', 'namespace', 'key'],
-                set_={'value': value, 'updated_at': datetime.utcnow()},
+                set_={'value': value, 'updated_at': utcnow()},
             )
         )
         session.execute(stmt)

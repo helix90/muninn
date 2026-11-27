@@ -10,6 +10,7 @@ from datetime import datetime
 from app.agents.base import SourceAgent
 from app.agents.registry import register_agent
 from app.models import Event
+from app.utils.timezone import utcnow
 
 
 @register_agent
@@ -63,7 +64,7 @@ class SchedulerAgent(SourceAgent):
             last_run = self.memory.get('last_run_at')
             if last_run:
                 last_run_dt = datetime.fromisoformat(last_run)
-                days_since_last = (datetime.utcnow() - last_run_dt).total_seconds() / 86400
+                days_since_last = (utcnow() - last_run_dt).total_seconds() / 86400
 
                 if days_since_last > expected_period:
                     self.log(f'Agent overdue: {days_since_last:.1f} days since last run '
@@ -75,12 +76,12 @@ class SchedulerAgent(SourceAgent):
                             })
 
         # Update last run time in memory
-        self.memory.set('last_run_at', datetime.utcnow().isoformat())
+        self.memory.set('last_run_at', utcnow().isoformat())
 
         # Create event payload
         payload = {
             'message': message,
-            'triggered_at': datetime.utcnow().isoformat(),
+            'triggered_at': utcnow().isoformat(),
         }
 
         # Add any custom data

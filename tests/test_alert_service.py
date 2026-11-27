@@ -1,6 +1,6 @@
 """Tests for the agent alert service."""
 import pytest
-from datetime import datetime, timedelta
+from datetime import timedelta
 from unittest.mock import patch, MagicMock, call
 
 from app.models import Job, AgentRun, AlertLog
@@ -8,6 +8,7 @@ from app.services.alert_service import (
     check_and_alert, send_alert_email, _is_on_cooldown, _resolve_recipient,
 )
 from app.services.health_service import HEALTH_CRITICAL, HEALTH_WARNING, HEALTH_HEALTHY
+from app.utils.timezone import utcnow
 
 
 class TestResolveRecipient:
@@ -33,11 +34,11 @@ class TestCooldown:
         assert _is_on_cooldown(test_job) is False
 
     def test_on_cooldown_within_window(self, db_session, test_job):
-        test_job.last_alerted_at = datetime.utcnow() - timedelta(hours=1)
+        test_job.last_alerted_at = utcnow() - timedelta(hours=1)
         assert _is_on_cooldown(test_job) is True
 
     def test_cooldown_expired_after_window(self, db_session, test_job):
-        test_job.last_alerted_at = datetime.utcnow() - timedelta(hours=5)
+        test_job.last_alerted_at = utcnow() - timedelta(hours=5)
         assert _is_on_cooldown(test_job) is False
 
 
@@ -86,7 +87,7 @@ class TestCheckAndAlert:
         """No alert sent during cooldown window."""
         self._configure_agent(
             test_job, failures=3,
-            last_alerted_at=datetime.utcnow() - timedelta(hours=1),
+            last_alerted_at=utcnow() - timedelta(hours=1),
         )
         result = check_and_alert(test_job, db_session)
         assert result is False
@@ -97,7 +98,7 @@ class TestCheckAndAlert:
         """Recovery alert sent when agent was previously alerted and is now healthy."""
         self._configure_agent(
             test_job, failures=0,
-            last_alerted_at=datetime.utcnow() - timedelta(hours=5),
+            last_alerted_at=utcnow() - timedelta(hours=5),
         )
         # Add a completed run so compute_health resolves to HEALTHY
         run = AgentRun(agent_id=test_job.id, status='completed')

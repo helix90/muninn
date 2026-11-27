@@ -1,9 +1,9 @@
 import logging
-from datetime import datetime
 from flask import Blueprint, render_template, jsonify, current_app
 from app.main import main
 from app.extensions import db
 from sqlalchemy import text
+from app.utils.timezone import utcnow
 
 
 @main.route('/')
@@ -34,7 +34,7 @@ def health_check():
         'version': '1.0.0',
         'environment': current_app.config.get('ENV', 'development'),
         'database': db_status,
-        'timestamp': datetime.utcnow().strftime('%Y-%m-%d %H:%M:%S')
+        'timestamp': utcnow().strftime('%Y-%m-%d %H:%M:%S')
     }
     
     # Set appropriate HTTP status code

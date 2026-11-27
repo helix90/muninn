@@ -11,12 +11,13 @@ import email
 import email.utils
 import socket
 import logging
-from datetime import datetime, timedelta
+from datetime import timedelta
 from typing import Any, Dict, List
 
 from app.agents.base import SourceAgent
 from app.agents.registry import register_agent
 from app.models import Event
+from app.utils.timezone import utcnow
 
 logger = logging.getLogger(__name__)
 
@@ -158,7 +159,7 @@ class IMAPAgent(SourceAgent):
                         metadata={
                             'server': self.host,
                             'folder': 'INBOX',
-                            'fetched_at': datetime.utcnow().isoformat(),
+                            'fetched_at': utcnow().isoformat(),
                             'search_criteria': search_criteria
                         }
                     )
@@ -182,7 +183,7 @@ class IMAPAgent(SourceAgent):
                     continue
 
             # Update metrics
-            self.memory.set('last_sync_at', datetime.utcnow().isoformat())
+            self.memory.set('last_sync_at', utcnow().isoformat())
             total_fetched = self.memory.get('total_emails_fetched', 0)
             self.memory.set('total_emails_fetched', total_fetched + len(events))
 
@@ -251,7 +252,7 @@ class IMAPAgent(SourceAgent):
 
         # On first run, apply lookback_days to prevent flooding
         if not self.memory.get('last_sync_at'):
-            lookback_date = datetime.utcnow() - timedelta(days=self.lookback_days)
+            lookback_date = utcnow() - timedelta(days=self.lookback_days)
             since_date = lookback_date.strftime('%d-%b-%Y')
 
             # Combine with existing criteria

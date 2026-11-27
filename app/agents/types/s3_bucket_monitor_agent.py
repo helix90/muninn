@@ -7,7 +7,6 @@ polling the bucket and comparing object ETags with stored state.
 
 import json
 import logging
-from datetime import datetime
 from fnmatch import fnmatch
 from typing import Any, Dict, List, Optional
 
@@ -16,6 +15,7 @@ from jinja2 import TemplateError
 from app.agents.base import SourceAgent
 from app.agents.registry import register_agent
 from app.models import Event
+from app.utils.timezone import utcnow
 
 logger = logging.getLogger(__name__)
 
@@ -141,7 +141,7 @@ class S3BucketMonitorAgent(SourceAgent):
 
             # Update stored state in memory
             self.memory.set('object_state', current_state)
-            self.memory.set('last_sync_at', datetime.utcnow().isoformat())
+            self.memory.set('last_sync_at', utcnow().isoformat())
 
             if events:
                 self.log(f'Detected {len(events)} change(s) in bucket {self.bucket_name}', data={
@@ -334,7 +334,7 @@ class S3BucketMonitorAgent(SourceAgent):
             List of Event objects
         """
         events = []
-        sync_time = datetime.utcnow().isoformat()
+        sync_time = utcnow().isoformat()
 
         for change in changes:
             change_type = change['type']

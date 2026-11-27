@@ -15,6 +15,7 @@ from datetime import datetime, timedelta
 from app.agents.memory import MemoryManager
 from app.models import Event
 from app.extensions import db
+from app.utils.timezone import utcnow
 
 
 class BaseAgent(ABC):
@@ -126,7 +127,7 @@ class BaseAgent(ABC):
         # TODO: Implement proper logging system
         # For now, just store in memory for debugging
         log_entry = {
-            'timestamp': datetime.utcnow().isoformat(),
+            'timestamp': utcnow().isoformat(),
             'level': level,
             'message': message,
             'data': data or {}
@@ -151,7 +152,7 @@ class BaseAgent(ABC):
             # Retention disabled (keep forever)
             return 0
 
-        cutoff_date = datetime.utcnow() - timedelta(days=retention_days)
+        cutoff_date = utcnow() - timedelta(days=retention_days)
 
         try:
             # Delete old events created by this agent

@@ -3,10 +3,11 @@ Tests for EventService query methods
 """
 
 import pytest
-from datetime import datetime, timedelta
+from datetime import timedelta
 from app.models import Event, Job, User
 from app.services.event_service import EventService
 from app.extensions import db
+from app.utils.timezone import utcnow
 
 
 class TestEventServiceQueryMethods:
@@ -41,7 +42,7 @@ class TestEventServiceQueryMethods:
         """Test get_events_for_agent with date filtering"""
         with app.app_context():
             # Create events with specific dates
-            now = datetime.utcnow()
+            now = utcnow()
             yesterday = now - timedelta(days=1)
             tomorrow = now + timedelta(days=1)
 
@@ -123,7 +124,7 @@ class TestEventServiceQueryMethods:
     def test_count_events_for_agent_with_filters(self, app, test_job):
         """Test counting events with filters"""
         with app.app_context():
-            now = datetime.utcnow()
+            now = utcnow()
             yesterday = now - timedelta(days=1)
 
             event1 = Event(
@@ -278,7 +279,7 @@ class TestEventServiceQueryMethods:
             db.session.add_all([job1, job2])
             db.session.commit()
 
-            now = datetime.utcnow()
+            now = utcnow()
             yesterday = now - timedelta(days=1)
 
             # Create events
@@ -318,7 +319,7 @@ class TestEventServiceQueryMethods:
     def test_events_ordered_by_created_at_desc(self, app, test_job):
         """Test that events are returned in descending order by created_at"""
         with app.app_context():
-            now = datetime.utcnow()
+            now = utcnow()
 
             # Create events with different timestamps
             event1 = Event(

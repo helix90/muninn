@@ -2,7 +2,7 @@
 Database models for Muninn automation platform
 """
 
-from datetime import datetime, timedelta
+from datetime import timedelta
 import hashlib
 import secrets
 from sqlalchemy import (
@@ -19,6 +19,7 @@ from app.constants import (
     MIN_PASSWORD_LENGTH, MIN_USERNAME_LENGTH,
     MAX_USERNAME_LENGTH, MAX_EMAIL_LENGTH
 )
+from app.utils.timezone import utcnow
 
 
 class User(UserMixin, db.Model):
@@ -73,7 +74,7 @@ class User(UserMixin, db.Model):
     def generate_reset_token(self):
         """Generate a secure password reset token valid for 1 hour."""
         self.reset_token = secrets.token_urlsafe(48)
-        self.reset_token_expiry = datetime.utcnow() + timedelta(hours=1)
+        self.reset_token_expiry = utcnow() + timedelta(hours=1)
         return self.reset_token
 
     @classmethod
@@ -82,7 +83,7 @@ class User(UserMixin, db.Model):
         user = cls.query.filter_by(reset_token=token).first()
         if user is None or user.reset_token_expiry is None:
             return None
-        if datetime.utcnow() > user.reset_token_expiry:
+        if utcnow() > user.reset_token_expiry:
             return None
         return user
 
@@ -342,14 +343,14 @@ class JobRun(db.Model):
     def mark_completed(self, output_data=None):
         """Mark job run as completed."""
         self.status = 'completed'
-        self.completed_at = datetime.utcnow()
+        self.completed_at = utcnow()
         if output_data is not None:
             self.output_data = output_data
     
     def mark_failed(self, error_message):
         """Mark job run as failed."""
         self.status = 'failed'
-        self.completed_at = datetime.utcnow()
+        self.completed_at = utcnow()
         self.error_message = error_message
     
     def get_duration(self):
@@ -511,7 +512,7 @@ class Event(db.Model):
         """Check if event has expired."""
         if self.expires_at is None:
             return False
-        return datetime.utcnow() > self.expires_at
+        return utcnow() > self.expires_at
 
     def __repr__(self):
         return f'<Event {self.id} from Agent {self.agent_id} ({self.agent_type})>'
@@ -568,7 +569,7 @@ class AgentMemory(db.Model):
         """Check if memory has expired."""
         if self.expires_at is None:
             return False
-        return datetime.utcnow() > self.expires_at
+        return utcnow() > self.expires_at
 
     def __repr__(self):
         return f'<AgentMemory {self.agent_id}:{self.key}>'
@@ -763,7 +764,7 @@ class ApiToken(db.Model):
 
     def touch(self):
         """Update last_used_at to now."""
-        self.last_used_at = datetime.utcnow()
+        self.last_used_at = utcnow()
 
     def __repr__(self):
         return f'<ApiToken {self.name} user={self.user_id}>'

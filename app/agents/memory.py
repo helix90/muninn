@@ -4,11 +4,12 @@ Memory management for Muninn agents
 Provides persistent state storage for agents using the AgentMemory model.
 """
 
-from datetime import datetime, timedelta
+from datetime import timedelta
 from typing import Any, Optional, Dict, List
 from sqlalchemy.exc import IntegrityError
 from app.models import AgentMemory
 from app.extensions import db
+from app.utils.timezone import utcnow
 
 
 class MemoryManager:
@@ -74,7 +75,7 @@ class MemoryManager:
             # Calculate expiration time
             expires_at = None
             if ttl is not None:
-                expires_at = datetime.utcnow() + timedelta(seconds=ttl)
+                expires_at = utcnow() + timedelta(seconds=ttl)
 
             # Check if key already exists
             memory = self.db_session.query(AgentMemory).filter_by(
@@ -86,7 +87,7 @@ class MemoryManager:
                 # Update existing
                 memory.value = value
                 memory.expires_at = expires_at
-                memory.updated_at = datetime.utcnow()
+                memory.updated_at = utcnow()
             else:
                 # Create new
                 memory = AgentMemory(
@@ -195,7 +196,7 @@ class MemoryManager:
             Number of entries deleted
         """
         try:
-            now = datetime.utcnow()
+            now = utcnow()
             count = self.db_session.query(AgentMemory).filter(
                 AgentMemory.agent_id == self.agent_id,
                 AgentMemory.expires_at.isnot(None),

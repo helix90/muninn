@@ -1,13 +1,14 @@
 """Delay Agent — buffer events and release them after a configurable delay."""
 
 import logging
-from datetime import datetime, timedelta
+from datetime import timedelta
 from typing import Any, Dict, List
 
 from app.agents.base import TransformAgent
 from app.agents.registry import register_agent
 from app.models import Event, DelayedEvent
 from app.extensions import db
+from app.utils.timezone import utcnow
 
 logger = logging.getLogger(__name__)
 
@@ -70,7 +71,7 @@ class DelayAgent(TransformAgent):
 
     def _store_events(self, events: List[Event]) -> None:
         session = self.db_session or db.session
-        release_at = datetime.utcnow() + timedelta(minutes=self.delay_minutes)
+        release_at = utcnow() + timedelta(minutes=self.delay_minutes)
 
         for event in events:
             delayed = DelayedEvent(
@@ -91,7 +92,7 @@ class DelayAgent(TransformAgent):
 
     def _release_ready_events(self) -> List[Event]:
         session = self.db_session or db.session
-        now = datetime.utcnow()
+        now = utcnow()
 
         pending = (
             session.query(DelayedEvent)

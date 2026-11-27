@@ -1,6 +1,6 @@
 """Tests for the agent health service."""
 import pytest
-from datetime import datetime, timedelta
+from datetime import timedelta
 from unittest.mock import patch, MagicMock
 
 from app.models import Job, AgentRun
@@ -8,6 +8,7 @@ from app.services.health_service import (
     compute_health, get_fleet_summary, sweep_all_agents,
     HEALTH_HEALTHY, HEALTH_WARNING, HEALTH_CRITICAL, HEALTH_UNKNOWN,
 )
+from app.utils.timezone import utcnow
 
 
 class TestComputeHealth:
@@ -55,7 +56,7 @@ class TestComputeHealth:
         test_job.consecutive_failures = 0
         # Add a run that is older than the window
         old_run = AgentRun(agent_id=test_job.id, status='completed')
-        old_run.started_at = datetime.utcnow() - timedelta(days=3)
+        old_run.started_at = utcnow() - timedelta(days=3)
         db_session.add(old_run)
         db_session.flush()
 

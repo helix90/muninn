@@ -20,6 +20,7 @@ _CREDENTIAL_RE = re.compile(r'\{\{credential:[a-zA-Z0-9_.\-]+\}\}')
 from app.agents.base import SourceAgent
 from app.agents.registry import register_agent
 from app.models import Event
+from app.utils.timezone import utcnow
 
 logger = logging.getLogger(__name__)
 
@@ -136,7 +137,6 @@ class APICallAgent(SourceAgent):
         Returns:
             List of events containing API response data
         """
-        from datetime import datetime
 
         # Prepare template context (credentials only, no event data for SourceAgents)
         context = {}
@@ -210,7 +210,7 @@ class APICallAgent(SourceAgent):
 
         # Add metadata
         metadata = {
-            'called_at': datetime.utcnow().isoformat(),
+            'called_at': utcnow().isoformat(),
             'elapsed_ms': response.elapsed.total_seconds() * 1000,
             'final_url': response.url,  # After redirects
         }

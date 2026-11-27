@@ -111,6 +111,15 @@ def get_display_timezone() -> ZoneInfo:
     return get_system_timezone()
 
 
+def utcnow() -> datetime:
+    """Current time as *naive* UTC – Muninn's storage convention.
+
+    Drop-in replacement for ``datetime.utcnow()``, which is deprecated since
+    Python 3.12.
+    """
+    return datetime.now(dt_timezone.utc).replace(tzinfo=None)
+
+
 def to_local(dt: Optional[datetime], tz: TzLike = None) -> Optional[datetime]:
     """Convert a datetime to an aware datetime in ``tz``.
 

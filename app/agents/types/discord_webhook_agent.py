@@ -16,6 +16,7 @@ from app.agents.templating import make_env
 from app.agents.base import ActionAgent
 from app.agents.registry import register_agent
 from app.models import Event
+from app.utils.timezone import utcnow
 
 logger = logging.getLogger(__name__)
 
@@ -385,7 +386,6 @@ class DiscordWebhookAgent(ActionAgent):
         Returns:
             Embed dictionary or None if rendering failed
         """
-        from datetime import datetime
 
         embed = {}
 
@@ -466,7 +466,7 @@ class DiscordWebhookAgent(ActionAgent):
 
         # Add timestamp if requested
         if embed_config.get('timestamp'):
-            embed['timestamp'] = datetime.utcnow().isoformat()
+            embed['timestamp'] = utcnow().isoformat()
 
         # Return None if embed is empty
         if not embed:

@@ -6,9 +6,9 @@ This module provides Flask routes for webhook reception. External services POST 
 """
 
 from flask import Blueprint, request, jsonify, current_app
-from datetime import datetime
 import hmac
 import hashlib
+from app.utils.timezone import utcnow
 
 webhook_bp = Blueprint('webhooks', __name__)
 
@@ -96,7 +96,7 @@ def receive_webhook(agent_id: int, secret_token: str):
                 'source': 'webhook',
                 'client_ip': request.remote_addr,
                 'headers': headers,
-                'received_at': datetime.utcnow().isoformat(),
+                'received_at': utcnow().isoformat(),
                 'content_type': request.content_type or 'unknown'
             }
         )

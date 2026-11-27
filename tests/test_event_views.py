@@ -3,10 +3,11 @@ Tests for Event viewing routes
 """
 
 import pytest
-from datetime import datetime, timedelta
+from datetime import timedelta
 from flask import url_for
 from app.models import Event, Job, User
 from app.extensions import db
+from app.utils.timezone import utcnow
 
 
 class TestAgentEventsView:
@@ -57,7 +58,7 @@ class TestAgentEventsView:
     def test_agent_events_with_date_filter(self, app, authenticated_client, test_job):
         """Test date range filtering on agent events"""
         with app.app_context():
-            now = datetime.utcnow()
+            now = utcnow()
             yesterday = now - timedelta(days=1)
             tomorrow = now + timedelta(days=1)
 
@@ -298,7 +299,7 @@ class TestAllEventsView:
     def test_all_events_with_date_filters(self, app, authenticated_client, test_job):
         """Test date range filtering on all events"""
         with app.app_context():
-            now = datetime.utcnow()
+            now = utcnow()
             yesterday = now - timedelta(days=1)
             tomorrow = now + timedelta(days=1)
 
@@ -399,7 +400,7 @@ class TestAllEventsView:
             db.session.add(job)
             db.session.commit()
 
-            now = datetime.utcnow()
+            now = utcnow()
 
             # Create events
             event1 = Event(

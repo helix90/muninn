@@ -3,7 +3,6 @@ import io
 import json
 import logging
 import re
-from datetime import datetime
 
 from flask import render_template, request, redirect, url_for, flash, make_response
 from flask_login import login_required, current_user
@@ -13,6 +12,7 @@ from app.extensions import db
 from app.models import Credential
 from app.services.credential_service import CredentialService
 from app.utils.encryption import ConfigEncryption
+from app.utils.timezone import utcnow
 
 logger = logging.getLogger(__name__)
 
@@ -133,11 +133,11 @@ def export_credentials():
 
     payload = {
         'schema_version': 1,
-        'exported_at': datetime.utcnow().strftime('%Y-%m-%dT%H:%M:%SZ'),
+        'exported_at': utcnow().strftime('%Y-%m-%dT%H:%M:%SZ'),
         'credentials': items,
     }
     body = json.dumps(payload, indent=2)
-    filename = f"muninn_credentials_{datetime.utcnow().strftime('%Y-%m-%d')}.json"
+    filename = f"muninn_credentials_{utcnow().strftime('%Y-%m-%d')}.json"
 
     response = make_response(body)
     response.headers['Content-Type'] = 'application/json'

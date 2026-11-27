@@ -13,6 +13,7 @@ import threading
 from datetime import datetime
 from unittest.mock import Mock, patch, MagicMock
 from app.scheduler.scheduler import JobExecutionRateLimiter, execute_scheduled_job
+from app.utils.timezone import utcnow
 
 
 class TestJobExecutionRateLimiter:
@@ -144,12 +145,12 @@ class TestSchedulerJitter:
     @patch('app.scheduler.scheduler._rate_limiter')
     @patch('app.scheduler.scheduler.db')
     @patch('app.scheduler.scheduler.scheduler')
-    @patch('app.scheduler.scheduler.datetime')
-    def test_jitter_is_deterministic(self, mock_datetime, mock_scheduler, mock_db, mock_limiter, mock_sleep):
+    @patch('app.scheduler.scheduler.utcnow')
+    def test_jitter_is_deterministic(self, mock_utcnow, mock_scheduler, mock_db, mock_limiter, mock_sleep):
         """Test that same job+hour always gets same jitter."""
-        # Fix datetime to a specific hour
+        # Fix the clock to a specific hour
         fixed_hour = datetime(2025, 1, 1, 12, 0, 0)
-        mock_datetime.utcnow.return_value = fixed_hour
+        mock_utcnow.return_value = fixed_hour
 
         # Setup mocks
         mock_job = Mock()
@@ -217,10 +218,9 @@ class TestSchedulerJitter:
         # by checking that jitter values fall within configured ranges
 
         import random
-        from datetime import datetime
 
         job_id = 123
-        current_hour = datetime.utcnow().replace(minute=0, second=0, microsecond=0)
+        current_hour = utcnow().replace(minute=0, second=0, microsecond=0)
         seed_value = hash((job_id, current_hour))
         random.seed(seed_value)
 

@@ -12,6 +12,7 @@ from datetime import datetime, timedelta
 from app.agents.base import TransformAgent
 from app.agents.registry import register_agent
 from app.models import Event
+from app.utils.timezone import utcnow
 
 
 @register_agent
@@ -174,7 +175,7 @@ class DeduplicationAgent(TransformAgent):
 
         # Also store timestamps for cleanup
         timestamps = self.memory.get('hash_timestamps', {})
-        now = datetime.utcnow().isoformat()
+        now = utcnow().isoformat()
         for hash_str in hashes:
             timestamps[hash_str] = now
         self.memory.set('hash_timestamps', timestamps, ttl=ttl_seconds)
@@ -186,7 +187,7 @@ class DeduplicationAgent(TransformAgent):
         Args:
             lookback_days: Number of days to keep hashes
         """
-        cutoff = datetime.utcnow() - timedelta(days=lookback_days)
+        cutoff = utcnow() - timedelta(days=lookback_days)
 
         # Get timestamps
         timestamps = self.memory.get('hash_timestamps', {})

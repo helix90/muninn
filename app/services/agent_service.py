@@ -5,12 +5,13 @@ Handles execution of individual agents and integration with event propagation.
 """
 
 from typing import List, Dict, Any, Optional
-from datetime import datetime, timedelta
+from datetime import timedelta
 import logging
 from app.models import Job, AgentRun, Event
 from app.agents.registry import agent_registry
 from app.services.event_service import EventService
 from app.extensions import db
+from app.utils.timezone import utcnow
 
 logger = logging.getLogger(__name__)
 
@@ -78,7 +79,7 @@ class AgentService:
         agent_run = AgentRun(
             agent_id=agent_id,
             status='running',
-            started_at=datetime.utcnow(),
+            started_at=utcnow(),
             manual=manual
         )
         self.db_session.add(agent_run)
@@ -105,7 +106,7 @@ class AgentService:
                 result['error'] = f"Credential resolution failed: {str(e)}"
                 agent_run.status = 'failed'
                 agent_run.error_message = result['error']
-                agent_run.completed_at = datetime.utcnow()
+                agent_run.completed_at = utcnow()
                 self.db_session.commit()
                 return result
 
@@ -127,7 +128,7 @@ class AgentService:
                 )
                 agent_run.status = 'failed'
                 agent_run.error_message = result['error']
-                agent_run.completed_at = datetime.utcnow()
+                agent_run.completed_at = utcnow()
                 self.db_session.commit()
                 return result
 
@@ -148,7 +149,7 @@ class AgentService:
 
             # Mark agent run as successful
             agent_run.status = 'completed'
-            agent_run.completed_at = datetime.utcnow()
+            agent_run.completed_at = utcnow()
 
             # Reset failure counter and recompute health
             agent_model.consecutive_failures = 0
@@ -181,7 +182,7 @@ class AgentService:
             # Mark agent run as failed
             agent_run.status = 'failed'
             agent_run.error_message = str(e)
-            agent_run.completed_at = datetime.utcnow()
+            agent_run.completed_at = utcnow()
 
             # Increment failure counter and recompute health
             agent_model.consecutive_failures = (agent_model.consecutive_failures or 0) + 1
@@ -267,7 +268,7 @@ class AgentService:
         from app.constants import AGENT_FAILURE_WINDOW_DAYS
 
         window_days = current_app.config.get('AGENT_FAILURE_WINDOW_DAYS', AGENT_FAILURE_WINDOW_DAYS)
-        cutoff = datetime.utcnow() - timedelta(days=window_days)
+        cutoff = utcnow() - timedelta(days=window_days)
 
         # Total runs
         total_runs = self.db_session.query(func.count(AgentRun.id)).filter(

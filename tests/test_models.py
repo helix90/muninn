@@ -3,10 +3,11 @@ Tests for database models
 """
 
 import pytest
-from datetime import datetime, timedelta
+from datetime import timedelta
 from sqlalchemy.exc import IntegrityError
 from app.models import User, Job, JobRun, JobChain, AgentRun
 from app.extensions import db
+from app.utils.timezone import utcnow
 
 
 class TestUserModel:
@@ -728,8 +729,8 @@ class TestAgentStatisticsFailureWindow:
         from app.services.agent_service import AgentService
 
         agent = self._make_agent(db_session, test_user)
-        self._make_run(db_session, agent.id, 'failed', datetime.utcnow() - timedelta(days=1))
-        self._make_run(db_session, agent.id, 'failed', datetime.utcnow() - timedelta(days=3))
+        self._make_run(db_session, agent.id, 'failed', utcnow() - timedelta(days=1))
+        self._make_run(db_session, agent.id, 'failed', utcnow() - timedelta(days=3))
 
         with app.app_context():
             service = AgentService(db_session)
@@ -744,8 +745,8 @@ class TestAgentStatisticsFailureWindow:
 
         agent = self._make_agent(db_session, test_user)
         # One old failure (outside window) and one recent failure (inside window)
-        self._make_run(db_session, agent.id, 'failed', datetime.utcnow() - timedelta(days=30))
-        self._make_run(db_session, agent.id, 'failed', datetime.utcnow() - timedelta(days=2))
+        self._make_run(db_session, agent.id, 'failed', utcnow() - timedelta(days=30))
+        self._make_run(db_session, agent.id, 'failed', utcnow() - timedelta(days=2))
 
         with app.app_context():
             service = AgentService(db_session)
@@ -759,8 +760,8 @@ class TestAgentStatisticsFailureWindow:
         from app.services.agent_service import AgentService
 
         agent = self._make_agent(db_session, test_user)
-        self._make_run(db_session, agent.id, 'failed', datetime.utcnow() - timedelta(days=14))
-        self._make_run(db_session, agent.id, 'failed', datetime.utcnow() - timedelta(days=60))
+        self._make_run(db_session, agent.id, 'failed', utcnow() - timedelta(days=14))
+        self._make_run(db_session, agent.id, 'failed', utcnow() - timedelta(days=60))
 
         with app.app_context():
             service = AgentService(db_session)
@@ -775,7 +776,7 @@ class TestAgentStatisticsFailureWindow:
 
         agent = self._make_agent(db_session, test_user)
         # A failure 10 days ago — outside default 7d window, inside a 30d window
-        self._make_run(db_session, agent.id, 'failed', datetime.utcnow() - timedelta(days=10))
+        self._make_run(db_session, agent.id, 'failed', utcnow() - timedelta(days=10))
 
         with app.app_context():
             # Default window (7 days): should not count the 10-day-old failure

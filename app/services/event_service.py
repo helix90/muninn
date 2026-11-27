@@ -12,6 +12,7 @@ import uuid
 from sqlalchemy import cast, String
 from app.models import Event, AgentLink
 from app.extensions import db
+from app.utils.timezone import utcnow
 
 logger = logging.getLogger(__name__)
 
@@ -224,7 +225,6 @@ class EventService:
         """
         from app.agents.registry import agent_registry
         from app.models import AgentRun
-        from datetime import datetime
 
         # Check if agent can receive events first (before creating run record)
         agent_class = agent_registry.get_agent_class(agent_model.job_type)
@@ -239,7 +239,7 @@ class EventService:
         agent_run = AgentRun(
             agent_id=agent_model.id,
             status='running',
-            started_at=datetime.utcnow(),
+            started_at=utcnow(),
             manual=False,
             input_event_ids=[e.id for e in events],
             propagation_id=propagation_id,
@@ -258,7 +258,7 @@ class EventService:
         except ValueError as e:
             logger.error(f'Failed to resolve credentials for agent {agent_model.id}: {e}')
             agent_run.status = 'failed'
-            agent_run.completed_at = datetime.utcnow()
+            agent_run.completed_at = utcnow()
             agent_run.error_message = f'Credential resolution failed: {e}'
             self.db_session.commit()
             return []
@@ -275,7 +275,7 @@ class EventService:
         except Exception as e:
             logger.error(f'Failed to create agent {agent_model.id}: {e}')
             agent_run.status = 'failed'
-            agent_run.completed_at = datetime.utcnow()
+            agent_run.completed_at = utcnow()
             agent_run.error_message = str(e)
             self.db_session.commit()
             return []
@@ -304,7 +304,7 @@ class EventService:
 
             # Mark run as completed
             agent_run.status = 'completed'
-            agent_run.completed_at = datetime.utcnow()
+            agent_run.completed_at = utcnow()
             self.db_session.commit()
 
             logger.info(
@@ -321,7 +321,7 @@ class EventService:
             )
             # Mark run as failed
             agent_run.status = 'failed'
-            agent_run.completed_at = datetime.utcnow()
+            agent_run.completed_at = utcnow()
             agent_run.error_message = str(e)
             self.db_session.commit()
             return []

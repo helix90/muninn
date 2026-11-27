@@ -12,11 +12,11 @@ import logging
 import threading
 import time
 from typing import List, Dict, Any, Optional
-from datetime import datetime
 
 from app.agents.base import SourceAgent
 from app.agents.registry import register_agent
 from app.models import Event
+from app.utils.timezone import utcnow
 
 # Try to import slixmpp
 try:
@@ -439,7 +439,7 @@ class XMPPListener(slixmpp.ClientXMPP):
                 'subject': msg['subject'] if msg['subject'] else None
             },
             'metadata': {
-                'received_at': datetime.utcnow().isoformat(),
+                'received_at': utcnow().isoformat(),
                 'message_type': 'direct',
                 'agent_jid': str(self.boundjid.bare)
             }
@@ -474,7 +474,7 @@ class XMPPListener(slixmpp.ClientXMPP):
                 'subject': msg['subject'] if msg['subject'] else None
             },
             'metadata': {
-                'received_at': datetime.utcnow().isoformat(),
+                'received_at': utcnow().isoformat(),
                 'message_type': 'groupchat',
                 'room': str(msg['from'].bare),
                 'agent_jid': str(self.boundjid.bare)

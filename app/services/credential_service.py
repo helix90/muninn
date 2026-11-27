@@ -7,6 +7,7 @@ from sqlalchemy.orm.exc import NoResultFound
 from app.extensions import db
 from app.models import Credential
 from app.utils.encryption import ConfigEncryption
+from app.utils.timezone import utcnow
 
 logger = logging.getLogger(__name__)
 
@@ -168,8 +169,7 @@ class CredentialService:
             )
 
             # Update last_used_at
-            from datetime import datetime
-            credential.last_used_at = datetime.utcnow()
+            credential.last_used_at = utcnow()
             self.db_session.commit()
 
             return value

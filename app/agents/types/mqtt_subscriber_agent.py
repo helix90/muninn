@@ -10,7 +10,6 @@ import socket
 import threading
 import time
 import logging
-from datetime import datetime
 from typing import Any, Dict, List, Optional
 
 import paho.mqtt.client as mqtt
@@ -18,6 +17,7 @@ import paho.mqtt.client as mqtt
 from app.agents.base import SourceAgent
 from app.agents.registry import register_agent
 from app.models import Event
+from app.utils.timezone import utcnow
 
 logger = logging.getLogger(__name__)
 
@@ -183,7 +183,7 @@ class MqttSubscriberAgent(SourceAgent):
                 self.log(f'Error processing message on topic {msg.topic}: {e}', level='error')
                 continue
 
-        self.memory.set('last_sync_at', datetime.utcnow().isoformat())
+        self.memory.set('last_sync_at', utcnow().isoformat())
         total = self.memory.get('total_messages_received', 0)
         self.memory.set('total_messages_received', total + len(events))
 
@@ -229,7 +229,7 @@ class MqttSubscriberAgent(SourceAgent):
                 'qos': msg.qos,
                 'retain': bool(msg.retain),
                 'broker': self.host,
-                'received_at': datetime.utcnow().isoformat(),
+                'received_at': utcnow().isoformat(),
             }
         )
 

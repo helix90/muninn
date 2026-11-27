@@ -12,6 +12,7 @@ import feedparser
 from app.agents.base import SourceAgent
 from app.agents.registry import register_agent
 from app.models import Event
+from app.utils.timezone import utcnow
 
 
 @register_agent
@@ -79,7 +80,7 @@ class RSSAgent(SourceAgent):
                         level='warning')
 
             # Calculate cutoff date
-            cutoff_date = datetime.utcnow() - timedelta(days=days_back)
+            cutoff_date = utcnow() - timedelta(days=days_back)
 
             # Get previously seen article IDs for deduplication
             seen_article_ids = self._get_seen_article_ids(deduplication_days)
@@ -129,7 +130,7 @@ class RSSAgent(SourceAgent):
                     'feed_url': feed_url,
                     'feed_title': feed.feed.get('title', ''),
                     'feed_link': feed.feed.get('link', ''),
-                    'fetched_at': datetime.utcnow().isoformat()
+                    'fetched_at': utcnow().isoformat()
                 }
 
                 # Create event
@@ -163,7 +164,7 @@ class RSSAgent(SourceAgent):
         Returns:
             Set of article IDs from existing events
         """
-        cutoff_date = datetime.utcnow() - timedelta(days=days_back)
+        cutoff_date = utcnow() - timedelta(days=days_back)
 
         try:
             # Query events created by this agent within the lookback period

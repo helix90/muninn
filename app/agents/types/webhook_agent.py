@@ -9,11 +9,11 @@ Events are created immediately when webhook is received by the Flask route handl
 import secrets
 import logging
 from typing import Any, Dict, List
-from datetime import datetime
 
 from app.agents.base import SourceAgent
 from app.agents.registry import register_agent
 from app.models import Event
+from app.utils.timezone import utcnow
 
 logger = logging.getLogger(__name__)
 
@@ -110,7 +110,7 @@ class WebhookAgent(SourceAgent):
             Empty list (events created by webhook route handler)
         """
         # Update metrics
-        self.memory.set('last_check_at', datetime.utcnow().isoformat())
+        self.memory.set('last_check_at', utcnow().isoformat())
 
         # Webhooks are push-based, not poll-based
         # Events are created immediately by the Flask route handler

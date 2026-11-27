@@ -4,7 +4,7 @@ Alert Service - Send health alert emails and enforce cooldowns
 
 import smtplib
 import logging
-from datetime import datetime, timedelta
+from datetime import timedelta
 from email.mime.multipart import MIMEMultipart
 from email.mime.text import MIMEText
 from typing import Optional
@@ -15,6 +15,7 @@ from app.constants import ALERT_COOLDOWN_HOURS
 from app.services.health_service import (
     HEALTH_CRITICAL, HEALTH_WARNING, HEALTH_HEALTHY, compute_health
 )
+from app.utils.timezone import utcnow
 
 logger = logging.getLogger(__name__)
 
@@ -23,7 +24,7 @@ def _is_on_cooldown(agent: Job) -> bool:
     """Return True if an alert was sent for this agent within the cooldown window."""
     if agent.last_alerted_at is None:
         return False
-    return datetime.utcnow() < agent.last_alerted_at + timedelta(hours=ALERT_COOLDOWN_HOURS)
+    return utcnow() < agent.last_alerted_at + timedelta(hours=ALERT_COOLDOWN_HOURS)
 
 
 def _resolve_recipient(agent: Job) -> Optional[str]:
@@ -180,7 +181,7 @@ def check_and_alert(agent: Job, db_session=None) -> bool:
 
     sent = send_alert_email(recipient, subject, html, text)
     if sent:
-        agent.last_alerted_at = datetime.utcnow()
+        agent.last_alerted_at = utcnow()
         log = AlertLog(
             agent_id=agent.id,
             alert_type=alert_type,

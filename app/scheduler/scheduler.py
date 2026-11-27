@@ -7,7 +7,7 @@ import atexit
 import random
 import threading
 import time
-from datetime import datetime, timedelta
+from datetime import timedelta
 from typing import Optional, Dict, Any, List
 from apscheduler.schedulers.background import BackgroundScheduler
 from apscheduler.triggers.cron import CronTrigger
@@ -21,6 +21,7 @@ from sqlalchemy.orm import Session
 
 from app.extensions import db
 from app.services.agent_service import AgentService
+from app.utils.timezone import utcnow
 
 logger = logging.getLogger(__name__)
 
@@ -91,7 +92,7 @@ def execute_scheduled_job(job_id: int):
         # STEP 1: Apply jitter (0-60 seconds)
         # Use job_id + current hour as seed for deterministic jitter
         # This ensures the same job always gets the same offset within each hour
-        current_hour = datetime.utcnow().replace(minute=0, second=0, microsecond=0)
+        current_hour = utcnow().replace(minute=0, second=0, microsecond=0)
         seed_value = hash((job_id, current_hour))
         random.seed(seed_value)
 
@@ -518,7 +519,7 @@ class JobScheduler:
             job = db.session.get(Job, job_id)
             if job:
                 # Calculate next run time in the job's timezone
-                now = datetime.utcnow()
+                now = utcnow()
                 next_run = next_cron_run(cron_expression, tz or self._job_timezone(job), now)
 
                 job.next_scheduled_run = next_run

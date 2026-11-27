@@ -6,11 +6,11 @@ Does NOT parse HTML or extract data (that's HTMLParserAgent's job).
 """
 
 from typing import List, Dict, Any, Optional
-from datetime import datetime
 import requests
 from app.agents.base import SourceAgent
 from app.agents.registry import register_agent
 from app.models import Event
+from app.utils.timezone import utcnow
 
 
 @register_agent
@@ -132,7 +132,7 @@ class WebFetchAgent(SourceAgent):
 
             # Add metadata
             metadata = {
-                'fetched_at': datetime.utcnow().isoformat(),
+                'fetched_at': utcnow().isoformat(),
                 'final_url': response.url,  # After redirects
                 'headers': dict(response.headers),
                 'encoding': response.encoding,

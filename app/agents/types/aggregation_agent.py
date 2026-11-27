@@ -26,6 +26,7 @@ from datetime import datetime, timedelta
 from app.agents.base import TransformAgent
 from app.agents.registry import register_agent
 from app.models import Event
+from app.utils.timezone import utcnow
 
 logger = logging.getLogger(__name__)
 
@@ -235,7 +236,7 @@ class AggregationAgent(TransformAgent):
         # Check if window should close DUE TO TIME (before adding new events)
         # This ensures time-based closures don't include the triggering events
         window_start = datetime.fromisoformat(window_state['window_start_time'])
-        elapsed_seconds = (datetime.utcnow() - window_start).total_seconds()
+        elapsed_seconds = (utcnow() - window_start).total_seconds()
         time_expired = elapsed_seconds >= self.config['window_duration_seconds']
 
         if time_expired and window_state['event_count'] > 0:
@@ -354,7 +355,7 @@ class AggregationAgent(TransformAgent):
             New window state dictionary
         """
         return {
-            'window_start_time': datetime.utcnow().isoformat(),
+            'window_start_time': utcnow().isoformat(),
             'event_count': 0,
             'events': [],
             'metadata_list': [] if self.include_metadata else None,
@@ -502,7 +503,7 @@ class AggregationAgent(TransformAgent):
 
         # Check time threshold
         window_start = datetime.fromisoformat(state['window_start_time'])
-        elapsed_seconds = (datetime.utcnow() - window_start).total_seconds()
+        elapsed_seconds = (utcnow() - window_start).total_seconds()
 
         if elapsed_seconds >= self.config['window_duration_seconds']:
             reason = f"time_threshold_{self.config['window_duration_seconds']}s"
@@ -521,7 +522,7 @@ class AggregationAgent(TransformAgent):
             Duration in seconds
         """
         window_start = datetime.fromisoformat(state['window_start_time'])
-        return (datetime.utcnow() - window_start).total_seconds()
+        return (utcnow() - window_start).total_seconds()
 
     # ========== PHASE 4: Aggregation Modes ==========
 
@@ -537,7 +538,7 @@ class AggregationAgent(TransformAgent):
             Aggregated event or None if skipped
         """
         window_start = state['window_start_time']
-        window_end = datetime.utcnow().isoformat()
+        window_end = utcnow().isoformat()
         duration = self._calculate_window_duration(state)
 
         # Dispatch based on mode

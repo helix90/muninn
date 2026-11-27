@@ -7,11 +7,11 @@ import json
 import hmac
 import hashlib
 from unittest.mock import Mock, patch
-from datetime import datetime
 from app.extensions import db
 from app.agents.types import WebhookAgent
 from app.agents import agent_registry
 from app.models import Event, Job, User
+from app.utils.timezone import utcnow
 
 
 @pytest.fixture
@@ -215,9 +215,9 @@ class TestWebhookAgentFetch:
             db_session=db_session
         )
 
-        before = datetime.utcnow().isoformat()
+        before = utcnow().isoformat()
         agent.fetch()
-        after = datetime.utcnow().isoformat()
+        after = utcnow().isoformat()
 
         last_check = agent.memory.get('last_check_at')
         assert last_check is not None

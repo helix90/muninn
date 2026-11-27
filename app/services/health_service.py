@@ -2,7 +2,7 @@
 Health Service - Agent health computation and fleet summary
 """
 
-from datetime import datetime, timedelta
+from datetime import timedelta
 from typing import Dict, Any, List
 import logging
 from app.extensions import db
@@ -12,6 +12,7 @@ from app.constants import (
     ALERT_CONSECUTIVE_FAILURES_WARNING,
     AGENT_FAILURE_WINDOW_DAYS,
 )
+from app.utils.timezone import utcnow
 
 logger = logging.getLogger(__name__)
 
@@ -46,7 +47,7 @@ def compute_health(agent: Job, db_session=None) -> str:
         status = HEALTH_WARNING
     elif agent.expected_receive_period_in_days:
         # Check if a successful run occurred within the expected window
-        cutoff = datetime.utcnow() - timedelta(days=agent.expected_receive_period_in_days)
+        cutoff = utcnow() - timedelta(days=agent.expected_receive_period_in_days)
         recent_success = (
             session.query(AgentRun)
             .filter(
@@ -70,7 +71,7 @@ def compute_health(agent: Job, db_session=None) -> str:
         status = HEALTH_HEALTHY if any_run else HEALTH_UNKNOWN
 
     agent.health_status = status
-    agent.health_checked_at = datetime.utcnow()
+    agent.health_checked_at = utcnow()
     return status
 
 

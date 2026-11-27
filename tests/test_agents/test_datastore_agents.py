@@ -8,6 +8,7 @@ from app.agents.types.datastore_read_agent import DataStoreReadAgent
 from app.agents.registry import agent_registry
 from app.models import Event, DataStore
 from app.extensions import db
+from app.utils.timezone import utcnow
 
 
 @pytest.fixture
@@ -184,13 +185,12 @@ class TestDataStoreReadValidation:
 
 class TestDataStoreReadFetch:
     def _seed(self, db_session, user_id, namespace, entries):
-        from datetime import datetime
         for key, value in entries.items():
             row = DataStore(
                 user_id=user_id, namespace=namespace, key=key, value=value,
             )
-            row.created_at = datetime.utcnow()
-            row.updated_at = datetime.utcnow()
+            row.created_at = utcnow()
+            row.updated_at = utcnow()
             db_session.add(row)
         db_session.commit()
 

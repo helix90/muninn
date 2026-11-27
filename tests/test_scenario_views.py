@@ -735,7 +735,7 @@ class TestAddAgentsToScenario:
         assert b'Added 1 agent' in response.data
 
         with app.app_context():
-            agent = db.session.query(Job).get(agent1_id)
+            agent = db.session.get(Job, agent1_id)
             assert agent.scenario_id == scenario_id
 
     def test_add_multiple_agents(self, client, auth_client, test_user, app):
@@ -753,8 +753,8 @@ class TestAddAgentsToScenario:
         assert b'Added 2 agents' in response.data
 
         with app.app_context():
-            a1 = db.session.query(Job).get(agent1_id)
-            a2 = db.session.query(Job).get(agent2_id)
+            a1 = db.session.get(Job, agent1_id)
+            a2 = db.session.get(Job, agent2_id)
             assert a1.scenario_id == scenario_id
             assert a2.scenario_id == scenario_id
 
@@ -798,7 +798,7 @@ class TestAddAgentsToScenario:
         )
 
         with app.app_context():
-            agent = db.session.query(Job).get(other_agent_id)
+            agent = db.session.get(Job, other_agent_id)
             assert agent.scenario_id is None
 
     def test_detail_page_shows_available_agents(self, client, auth_client, test_user, app):
@@ -857,7 +857,7 @@ class TestRemoveAgentFromScenario:
         assert b'removed from' in response.data
 
         with app.app_context():
-            agent = db.session.query(Job).get(agent_id)
+            agent = db.session.get(Job, agent_id)
             assert agent is not None
             assert agent.scenario_id is None
 
@@ -869,7 +869,7 @@ class TestRemoveAgentFromScenario:
         auth_client.post(f'/scenarios/{scenario_id}/remove_agent/{agent_id}')
 
         with app.app_context():
-            agent = db.session.query(Job).get(agent_id)
+            agent = db.session.get(Job, agent_id)
             assert agent is not None
 
     def test_cannot_remove_agent_from_other_users_scenario(self, client, auth_client, test_user, app):

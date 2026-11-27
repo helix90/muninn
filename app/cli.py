@@ -324,7 +324,7 @@ def migrate_scheduler_jobs_command():
                     muninn_job_id = int(job_id_str[4:])
 
                     # Get job from database
-                    job = db.session.query(Job).get(muninn_job_id)
+                    job = db.session.get(Job, muninn_job_id)
                     if job and job.schedule_enabled and job.schedule_cron:
                         # Re-schedule the job using the scheduler
                         success = scheduler.schedule_job(
@@ -451,7 +451,7 @@ def migrate_credentials_command(dry_run, agent_id):
         total_creds_created = 0
 
         for agent in agents:
-            user = db.session.query(User).get(agent.user_id)
+            user = db.session.get(User, agent.user_id)
             if not user:
                 click.echo(f'⚠️  Agent {agent.id}: User not found, skipping')
                 skipped_count += 1

@@ -379,8 +379,8 @@ class EventService:
             return False, "Cannot link agent to itself"
 
         # Get agents
-        source = self.db_session.query(Job).get(source_agent_id)
-        target = self.db_session.query(Job).get(target_agent_id)
+        source = self.db_session.get(Job, source_agent_id)
+        target = self.db_session.get(Job, target_agent_id)
 
         if not source:
             return False, f"Source agent {source_agent_id} not found"

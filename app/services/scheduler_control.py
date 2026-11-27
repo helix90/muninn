@@ -29,7 +29,10 @@ def get_pause_state() -> Optional[dict]:
     try:
         row = db.session.get(AppSetting, PAUSE_KEY)
     except Exception as e:
-        db.session.rollback()
+        try:
+            db.session.rollback()
+        except Exception:
+            pass
         logger.warning(f"Could not read scheduler pause state, assuming running: {e}")
         return None
     if row is None or not row.value or not row.value.get('paused'):

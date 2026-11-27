@@ -173,7 +173,7 @@ class TestGraphGet:
         auth_client.get(f'/scenarios/{scenario}/editor/graph')
         src_id = agents[0]
         db_session.expire_all()
-        job = db_session.query(Job).get(src_id)
+        job = db_session.get(Job, src_id)
         assert job.canvas_position is not None
         assert 'x' in job.canvas_position
 
@@ -219,7 +219,7 @@ class TestGraphPutPositions:
         assert resp.get_json()['status'] == 'ok'
 
         db_session.expire_all()
-        job = db_session.query(Job).get(src_id)
+        job = db_session.get(Job, src_id)
         assert job.canvas_position == {'x': 100, 'y': 200}
 
     def test_ignores_positions_for_wrong_user_agents(self, auth_client, app, test_user2,
@@ -237,7 +237,7 @@ class TestGraphPutPositions:
         assert resp.status_code == 200
         # No error, just ignored
         db_session.expire_all()
-        job = db_session.query(Job).get(other_id)
+        job = db_session.get(Job, other_id)
         assert job.canvas_position is None
 
 
@@ -318,7 +318,7 @@ class TestGraphPutRemoveLinks:
         assert link in data['removed_links']
 
         db_session.expire_all()
-        lk = db_session.query(AgentLink).get(link)
+        lk = db_session.get(AgentLink, link)
         assert lk is None
 
     def test_remove_nonexistent_link_is_ignored(self, auth_client, scenario):

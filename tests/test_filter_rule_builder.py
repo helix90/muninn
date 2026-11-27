@@ -151,7 +151,7 @@ class TestFilterAgentCreationWithRules:
         response = authenticated_client.post(f'/agents/{agent_id}/edit', data=form_data, follow_redirects=True)
 
         # Verify rules were updated
-        agent = Job.query.get(agent_id)
+        agent = db_session.get(Job, agent_id)
         assert agent is not None, "Agent should exist"
         assert agent.name == 'Edit Test Agent (Updated)', "Name should be updated"
         assert agent.config['rules'] == new_rules, "Rules should be updated"

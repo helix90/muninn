@@ -295,7 +295,7 @@ class TestUserSettings:
 
         # Verify password was actually changed in database
         with app.app_context():
-            user = db.session.query(User).get(user_id)
+            user = db.session.get(User, user_id)
             assert user.check_password('newpassword456') is True
             assert user.check_password('oldpassword123') is False
 

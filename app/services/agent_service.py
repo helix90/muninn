@@ -62,7 +62,7 @@ class AgentService:
             }
         """
         # Get agent from database
-        agent_model = self.db_session.query(Job).get(agent_id)
+        agent_model = self.db_session.get(Job, agent_id)
         if not agent_model:
             return {
                 'success': False,
@@ -442,7 +442,7 @@ class AgentService:
         from app.models import AgentLink
 
         try:
-            link = self.db_session.query(AgentLink).get(link_id)
+            link = self.db_session.get(AgentLink, link_id)
             if not link:
                 return {
                     'success': False,

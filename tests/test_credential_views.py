@@ -259,7 +259,7 @@ class TestCredentialEditView:
         # Verify value was updated
         with app.app_context():
             service = CredentialService()
-            credential = db.session.query(Credential).get(credential_id)
+            credential = db.session.get(Credential, credential_id)
             decrypted = service.get_decrypted_value(credential)
 
             assert decrypted == 'new_value'
@@ -287,7 +287,7 @@ class TestCredentialEditView:
 
         with app.app_context():
             service = CredentialService()
-            credential = db.session.query(Credential).get(credential_id)
+            credential = db.session.get(Credential, credential_id)
 
             assert credential.description == 'New description'
             # Value should be unchanged
@@ -600,7 +600,7 @@ class TestCredentialIntegration:
 
         # Verify the agent config has credential reference
         with app.app_context():
-            agent = db.session.query(Job).get(agent_id)
+            agent = db.session.get(Job, agent_id)
             assert agent.config['api_key'] == '{{credential:test_api_key}}'
 
             # Resolve credentials

@@ -124,7 +124,7 @@ class TestSchedulerJitter:
         # Setup mocks
         mock_job = Mock()
         mock_job.id = 123
-        mock_db.session.query.return_value.get.return_value = mock_job
+        mock_db.session.get.return_value = mock_job
 
         mock_agent_service = Mock()
         mock_agent_service.run_agent.return_value = {'success': True}
@@ -155,7 +155,7 @@ class TestSchedulerJitter:
         # Setup mocks
         mock_job = Mock()
         mock_job.id = 123
-        mock_db.session.query.return_value.get.return_value = mock_job
+        mock_db.session.get.return_value = mock_job
 
         mock_agent_service = Mock()
         mock_agent_service.run_agent.return_value = {'success': True}
@@ -186,14 +186,14 @@ class TestSchedulerJitter:
         mock_job2 = Mock()
         mock_job2.id = 2
 
-        def get_job(job_id):
+        def get_job(model, job_id):
             if job_id == 1:
                 return mock_job1
             elif job_id == 2:
                 return mock_job2
             return None
 
-        mock_db.session.query.return_value.get.side_effect = get_job
+        mock_db.session.get.side_effect = get_job
 
         mock_agent_service = Mock()
         mock_agent_service.run_agent.return_value = {'success': True}
@@ -250,7 +250,7 @@ class TestSchedulerIntegration:
         # Setup mocks
         mock_job = Mock()
         mock_job.id = 123
-        mock_db.session.query.return_value.get.return_value = mock_job
+        mock_db.session.get.return_value = mock_job
 
         mock_agent_service = Mock()
         mock_agent_service.run_agent.return_value = {'success': True}
@@ -301,7 +301,7 @@ class TestSchedulerIntegration:
         # Setup mocks
         mock_job = Mock()
         mock_job.id = 123
-        mock_db.session.query.return_value.get.return_value = mock_job
+        mock_db.session.get.return_value = mock_job
 
         mock_agent_service = Mock()
         mock_agent_service.run_agent.return_value = {'success': True}
@@ -321,14 +321,22 @@ class TestSchedulerIntegration:
     @patch('app.scheduler.scheduler._rate_limiter')
     @patch('app.scheduler.scheduler.db')
     @patch('app.scheduler.scheduler.scheduler')
-    def test_error_handling_with_missing_job(self, mock_scheduler, mock_db, mock_limiter, mock_sleep):
+    @patch('app.services.scheduler_control.is_paused', return_value=False)
+    def test_error_handling_with_missing_job(self, _paused, mock_scheduler, mock_db, mock_limiter, mock_sleep):
         """Test that missing job is handled gracefully."""
-        # Setup mocks - job not found
-        mock_db.session.query.return_value.get.return_value = None
-        mock_scheduler.app = None
+        # Setup mocks - job not found. The app must be set so execution
+        # actually reaches the job lookup (app=None returns earlier).
+        mock_db.session.get.return_value = None
+        mock_scheduler.app = MagicMock()
+        mock_scheduler.app.config.get.side_effect = lambda key, default=None: default
 
         # Execute job (should not raise exception)
         execute_scheduled_job(999)
+
+        # Lookup was attempted, nothing ran
+        mock_db.session.get.assert_called_once()
+        assert mock_db.session.get.call_args[0][1] == 999
+        mock_scheduler.agent_service.run_agent.assert_not_called()
 
         # Verify jitter and rate limit were still applied
         assert mock_sleep.called
@@ -361,7 +369,7 @@ class TestSchedulerIntegration:
             # Mock the job
             mock_job = Mock()
             mock_job.id = 123
-            mock_db.session.query.return_value.get.return_value = mock_job
+            mock_db.session.get.return_value = mock_job
 
             # Mock agent service
             scheduler.agent_service = Mock()

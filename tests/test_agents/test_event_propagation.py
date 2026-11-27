@@ -413,7 +413,7 @@ class TestAgentService:
             assert result['success'] == True
 
             # Verify deleted
-            deleted_link = db.session.query(AgentLink).get(link.id)
+            deleted_link = db.session.get(AgentLink, link.id)
             assert deleted_link is None
 
 

@@ -3,7 +3,8 @@
 import logging
 import requests
 from typing import Any, Dict, List, Optional
-from jinja2 import Environment, BaseLoader, TemplateError, UndefinedError
+from jinja2 import TemplateError, UndefinedError
+from app.agents.templating import make_env
 
 from app.agents.base import ActionAgent
 from app.agents.registry import register_agent
@@ -54,7 +55,7 @@ class TelegramAgent(ActionAgent):
                 f"parse_mode must be one of: {', '.join(_VALID_PARSE_MODES)}"
             )
         try:
-            Environment(loader=BaseLoader()).from_string(self.message_template)
+            make_env().from_string(self.message_template)
         except TemplateError as e:
             raise ValueError(f"Invalid message_template syntax: {e}")
 
@@ -110,7 +111,7 @@ class TelegramAgent(ActionAgent):
 
     def _render(self, template_str: str, context: Dict[str, Any]) -> Optional[str]:
         try:
-            rendered = Environment(loader=BaseLoader()).from_string(template_str).render(**context)
+            rendered = make_env().from_string(template_str).render(**context)
             return rendered if rendered.strip() else None
         except UndefinedError:
             raise

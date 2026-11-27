@@ -8,7 +8,8 @@ Does NOT create new events (terminal agent).
 from typing import List, Dict, Any, Optional
 import requests
 import json
-from jinja2 import Template, TemplateSyntaxError, UndefinedError
+from jinja2 import TemplateSyntaxError, UndefinedError
+from app.agents.templating import sandboxed_template
 from app.agents.base import ActionAgent
 from app.agents.registry import register_agent
 from app.models import Event
@@ -48,7 +49,7 @@ class HTTPPostAgent(ActionAgent):
 
         # Test URL template syntax
         try:
-            Template(self.config['url'])
+            sandboxed_template(self.config['url'])
         except TemplateSyntaxError as e:
             raise ValueError(f"Invalid Jinja2 syntax in 'url': {e}")
 
@@ -68,7 +69,7 @@ class HTTPPostAgent(ActionAgent):
                 if not isinstance(value, str):
                     raise ValueError(f"Header '{key}' value must be a string")
                 try:
-                    Template(value)
+                    sandboxed_template(value)
                 except TemplateSyntaxError as e:
                     raise ValueError(f"Invalid Jinja2 syntax in header '{key}': {e}")
 
@@ -79,7 +80,7 @@ class HTTPPostAgent(ActionAgent):
 
             # Test payload template syntax
             try:
-                Template(self.config['payload_template'])
+                sandboxed_template(self.config['payload_template'])
             except TemplateSyntaxError as e:
                 raise ValueError(f"Invalid Jinja2 syntax in 'payload_template': {e}")
 
@@ -195,7 +196,7 @@ class HTTPPostAgent(ActionAgent):
             Rendered string
         """
         try:
-            template = Template(template_str)
+            template = sandboxed_template(template_str)
             return template.render(**data)
         except UndefinedError as e:
             self.log(f'Undefined variable in template: {e}', level='warning')

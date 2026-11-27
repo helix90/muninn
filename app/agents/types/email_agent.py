@@ -9,7 +9,8 @@ from typing import List, Dict, Any
 import smtplib
 from email.mime.text import MIMEText
 from email.mime.multipart import MIMEMultipart
-from jinja2 import Template, TemplateSyntaxError, UndefinedError
+from jinja2 import TemplateSyntaxError, UndefinedError
+from app.agents.templating import sandboxed_template
 from app.agents.base import ActionAgent
 from app.agents.registry import register_agent
 from app.models import Event
@@ -75,7 +76,7 @@ class EmailAgent(ActionAgent):
 
         # Test subject template syntax
         try:
-            Template(self.config['subject_template'])
+            sandboxed_template(self.config['subject_template'])
         except TemplateSyntaxError as e:
             raise ValueError(f"Invalid Jinja2 syntax in 'subject_template': {e}")
 
@@ -87,7 +88,7 @@ class EmailAgent(ActionAgent):
 
         # Test body template syntax
         try:
-            Template(self.config['body_template'])
+            sandboxed_template(self.config['body_template'])
         except TemplateSyntaxError as e:
             raise ValueError(f"Invalid Jinja2 syntax in 'body_template': {e}")
 
@@ -224,7 +225,7 @@ class EmailAgent(ActionAgent):
             Rendered string
         """
         try:
-            template = Template(template_str)
+            template = sandboxed_template(template_str)
             return template.render(**data)
         except UndefinedError as e:
             self.log(f'Undefined variable in template: {e}', level='warning')

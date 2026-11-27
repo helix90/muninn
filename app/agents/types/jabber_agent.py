@@ -8,7 +8,8 @@ Requires: slixmpp library (pip install slixmpp)
 """
 
 from typing import List, Dict, Any
-from jinja2 import Template, TemplateSyntaxError, UndefinedError
+from jinja2 import TemplateSyntaxError, UndefinedError
+from app.agents.templating import sandboxed_template
 from app.agents.base import ActionAgent
 from app.agents.registry import register_agent
 from app.models import Event
@@ -78,7 +79,7 @@ class JabberAgent(ActionAgent):
 
         # Test recipient template
         try:
-            Template(self.config['recipient'])
+            sandboxed_template(self.config['recipient'])
         except TemplateSyntaxError as e:
             raise ValueError(f"Invalid Jinja2 syntax in 'recipient': {e}")
 
@@ -91,7 +92,7 @@ class JabberAgent(ActionAgent):
 
         # Test message template
         try:
-            Template(self.config['message_template'])
+            sandboxed_template(self.config['message_template'])
         except TemplateSyntaxError as e:
             raise ValueError(f"Invalid Jinja2 syntax in 'message_template': {e}")
 
@@ -176,7 +177,7 @@ class JabberAgent(ActionAgent):
             Rendered string
         """
         try:
-            template = Template(template_str)
+            template = sandboxed_template(template_str)
             return template.render(**data)
         except UndefinedError as e:
             self.log(f'Undefined variable in template: {e}', level='warning')

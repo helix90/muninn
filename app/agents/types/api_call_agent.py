@@ -10,7 +10,8 @@ import logging
 import re
 import requests
 from typing import Any, Dict, List, Optional
-from jinja2 import Environment, BaseLoader, TemplateError
+from jinja2 import TemplateError
+from app.agents.templating import make_env
 
 # Matches {{credential:name}} placeholders — not valid Jinja2, so they must
 # be substituted with a dummy before Jinja2 syntax validation.
@@ -114,7 +115,7 @@ class APICallAgent(SourceAgent):
         # surrounding template syntax without choking on the colon.
         url_for_validation = _CREDENTIAL_RE.sub('CREDENTIAL', self.url)
         try:
-            env = Environment(loader=BaseLoader())
+            env = make_env()
             env.from_string(url_for_validation)
         except TemplateError as e:
             raise ValueError(f"Invalid URL template: {str(e)}")
@@ -123,7 +124,7 @@ class APICallAgent(SourceAgent):
         if self.payload_template:
             payload_for_validation = _CREDENTIAL_RE.sub('CREDENTIAL', self.payload_template)
             try:
-                env = Environment(loader=BaseLoader())
+                env = make_env()
                 env.from_string(payload_for_validation)
             except TemplateError as e:
                 raise ValueError(f"Invalid payload template: {str(e)}")
@@ -346,7 +347,7 @@ class APICallAgent(SourceAgent):
             Rendered string or None if rendering failed
         """
         try:
-            env = Environment(loader=BaseLoader())
+            env = make_env()
             template = env.from_string(template_str)
             return template.render(**context)
         except TemplateError as e:

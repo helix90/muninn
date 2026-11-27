@@ -9,7 +9,8 @@ import socket
 import logging
 from typing import Any, Dict, List, Optional
 
-from jinja2 import Environment, BaseLoader, TemplateError, UndefinedError
+from jinja2 import TemplateError, UndefinedError
+from app.agents.templating import make_env
 import paho.mqtt.client as mqtt
 
 from app.agents.base import ActionAgent
@@ -89,7 +90,7 @@ class MqttPublisherAgent(ActionAgent):
         if not isinstance(self.use_tls, bool):
             raise ValueError("use_tls must be a boolean")
 
-        env = Environment(loader=BaseLoader())
+        env = make_env()
         try:
             env.from_string(self.topic_template)
         except TemplateError as e:
@@ -190,7 +191,7 @@ class MqttPublisherAgent(ActionAgent):
                          field_name: str) -> Optional[str]:
         """Render a Jinja2 template string with event context."""
         try:
-            env = Environment(loader=BaseLoader())
+            env = make_env()
             template = env.from_string(template_str)
             rendered = template.render(**context)
             return rendered if rendered.strip() else None

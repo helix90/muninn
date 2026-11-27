@@ -8,7 +8,8 @@ Does NOT fetch or filter data.
 import functools
 from datetime import datetime
 from typing import List, Dict, Any
-from jinja2 import Template, TemplateSyntaxError, UndefinedError, Environment
+from jinja2 import TemplateSyntaxError, UndefinedError
+from app.agents.templating import make_env
 from app.agents.base import TransformAgent
 from app.agents.registry import register_agent
 from app.models import Event
@@ -36,9 +37,9 @@ def _datetimeformat(value, fmt='%B %-d, %Y at %-I:%M %p', tz=None, *, default_tz
     return value
 
 
-def _make_jinja2_env(default_tz=None) -> Environment:
+def _make_jinja2_env(default_tz=None):
     """Return a Jinja2 Environment pre-loaded with all custom filters."""
-    env = Environment(finalize=lambda x: x if x is not None else '')
+    env = make_env(finalize=lambda x: x if x is not None else '')
     env.filters['datetimeformat'] = functools.partial(_datetimeformat, default_tz=default_tz)
     return env
 

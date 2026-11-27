@@ -11,7 +11,7 @@ from datetime import datetime
 from fnmatch import fnmatch
 from typing import Any, Dict, List, Optional
 
-from jinja2 import Environment, BaseLoader, TemplateError
+from jinja2 import TemplateError
 
 from app.agents.base import SourceAgent
 from app.agents.registry import register_agent

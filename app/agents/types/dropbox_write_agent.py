@@ -11,7 +11,8 @@ import json
 from typing import List
 
 import requests
-from jinja2 import Template, TemplateSyntaxError, UndefinedError
+from jinja2 import TemplateSyntaxError, UndefinedError
+from app.agents.templating import sandboxed_template
 
 from app.agents.base import ActionAgent
 from app.agents.registry import register_agent
@@ -55,7 +56,7 @@ class DropboxWriteAgent(ActionAgent):
             raise ValueError("'mode' must be 'overwrite' or 'add'")
         for field in ('path_template', 'content_template'):
             try:
-                Template(self.config[field])
+                sandboxed_template(self.config[field])
             except TemplateSyntaxError as e:
                 raise ValueError(f"Invalid Jinja2 syntax in '{field}': {e}")
 
@@ -107,7 +108,7 @@ class DropboxWriteAgent(ActionAgent):
 
     def _render(self, template_str: str, data: dict) -> str:
         try:
-            return Template(template_str).render(**data)
+            return sandboxed_template(template_str).render(**data)
         except UndefinedError as e:
             return f'[Template Error: {e}]'
 

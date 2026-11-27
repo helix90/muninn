@@ -10,7 +10,8 @@ import logging
 import time
 import requests
 from typing import Any, Dict, List, Optional
-from jinja2 import Environment, BaseLoader, TemplateError, UndefinedError
+from jinja2 import TemplateError, UndefinedError
+from app.agents.templating import make_env
 
 from app.agents.base import ActionAgent
 from app.agents.registry import register_agent
@@ -96,7 +97,7 @@ class DiscordWebhookAgent(ActionAgent):
             if not isinstance(self.content_template, str):
                 raise ValueError("content_template must be a string")
             try:
-                env = Environment(loader=BaseLoader())
+                env = make_env()
                 env.from_string(self.content_template)
             except TemplateError as e:
                 raise ValueError(f"Invalid content_template syntax: {str(e)}")
@@ -144,7 +145,7 @@ class DiscordWebhookAgent(ActionAgent):
                 raise ValueError("embed.title must be a string")
             # Validate as Jinja2 template
             try:
-                env = Environment(loader=BaseLoader())
+                env = make_env()
                 env.from_string(embed['title'])
             except TemplateError as e:
                 raise ValueError(f"Invalid embed.title template: {str(e)}")
@@ -155,7 +156,7 @@ class DiscordWebhookAgent(ActionAgent):
                 raise ValueError("embed.description must be a string")
             # Validate as Jinja2 template
             try:
-                env = Environment(loader=BaseLoader())
+                env = make_env()
                 env.from_string(embed['description'])
             except TemplateError as e:
                 raise ValueError(f"Invalid embed.description template: {str(e)}")
@@ -166,7 +167,7 @@ class DiscordWebhookAgent(ActionAgent):
                 raise ValueError("embed.url must be a string")
             # Validate as Jinja2 template
             try:
-                env = Environment(loader=BaseLoader())
+                env = make_env()
                 env.from_string(embed['url'])
             except TemplateError as e:
                 raise ValueError(f"Invalid embed.url template: {str(e)}")
@@ -196,7 +197,7 @@ class DiscordWebhookAgent(ActionAgent):
 
                 # Validate field templates
                 try:
-                    env = Environment(loader=BaseLoader())
+                    env = make_env()
                     env.from_string(field['name'])
                     env.from_string(field['value'])
                 except TemplateError as e:
@@ -212,7 +213,7 @@ class DiscordWebhookAgent(ActionAgent):
                 raise ValueError("embed.thumbnail.url must be a string")
             # Validate as Jinja2 template
             try:
-                env = Environment(loader=BaseLoader())
+                env = make_env()
                 env.from_string(embed['thumbnail']['url'])
             except TemplateError as e:
                 raise ValueError(f"Invalid embed.thumbnail.url template: {str(e)}")
@@ -227,7 +228,7 @@ class DiscordWebhookAgent(ActionAgent):
                 raise ValueError("embed.image.url must be a string")
             # Validate as Jinja2 template
             try:
-                env = Environment(loader=BaseLoader())
+                env = make_env()
                 env.from_string(embed['image']['url'])
             except TemplateError as e:
                 raise ValueError(f"Invalid embed.image.url template: {str(e)}")
@@ -242,7 +243,7 @@ class DiscordWebhookAgent(ActionAgent):
                 raise ValueError("embed.footer.text must be a string")
             # Validate as Jinja2 template
             try:
-                env = Environment(loader=BaseLoader())
+                env = make_env()
                 env.from_string(embed['footer']['text'])
             except TemplateError as e:
                 raise ValueError(f"Invalid embed.footer.text template: {str(e)}")
@@ -252,7 +253,7 @@ class DiscordWebhookAgent(ActionAgent):
                     raise ValueError("embed.footer.icon_url must be a string")
                 # Validate as Jinja2 template
                 try:
-                    env = Environment(loader=BaseLoader())
+                    env = make_env()
                     env.from_string(embed['footer']['icon_url'])
                 except TemplateError as e:
                     raise ValueError(f"Invalid embed.footer.icon_url template: {str(e)}")
@@ -486,7 +487,7 @@ class DiscordWebhookAgent(ActionAgent):
             Rendered string or None if rendering failed
         """
         try:
-            env = Environment(loader=BaseLoader())
+            env = make_env()
             template = env.from_string(template_str)
             rendered = template.render(**context)
             # Return None if rendered string is empty

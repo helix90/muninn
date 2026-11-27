@@ -3,7 +3,7 @@ Authentication forms for Muninn application
 """
 
 from flask_wtf import FlaskForm
-from wtforms import StringField, PasswordField, BooleanField, SubmitField, EmailField
+from wtforms import StringField, PasswordField, BooleanField, SubmitField, EmailField, SelectField
 from wtforms.validators import DataRequired, Email, Length, EqualTo, ValidationError
 from app.models import User
 from app.extensions import db
@@ -101,3 +101,18 @@ class ChangePasswordForm(FlaskForm):
         EqualTo('new_password', message='Passwords must match')
     ])
     submit = SubmitField('Change Password')
+
+
+class TimezoneForm(FlaskForm):
+    """Form for choosing the user's timezone (empty = system default)."""
+
+    timezone = SelectField('Timezone', choices=[], validate_choice=True)
+    submit = SubmitField('Save Timezone')
+
+    def __init__(self, *args, system_default='UTC', **kwargs):
+        super().__init__(*args, **kwargs)
+        from app.utils.timezone import list_timezones
+        self.timezone.choices = (
+            [('', f'System default ({system_default})')]
+            + [(tz, tz.replace('_', ' ')) for tz in list_timezones()]
+        )

@@ -227,6 +227,25 @@ def register_template_filters(app):
         raw = json.dumps(value, indent=indent, ensure_ascii=False, default=str)
         return Markup(escape(raw))
 
+    @app.template_filter('localtime')
+    def localtime(value, fmt='%Y-%m-%d %H:%M:%S'):
+        """Render a (naive-UTC or aware) datetime in the viewer's timezone.
+
+        Usage: {{ event.created_at|localtime }} or {{ dt|localtime('%b %-d, %H:%M %Z') }}
+        """
+        from datetime import datetime as _dt
+        from app.utils.timezone import to_local
+        if not value:
+            return ''
+        if isinstance(value, str):
+            try:
+                value = _dt.fromisoformat(value)
+            except ValueError:
+                return value
+        if not isinstance(value, _dt):
+            return value
+        return to_local(value).strftime(fmt)
+
 
 def register_context_processors(app):
     """Register context processors to inject variables into all templates."""
@@ -235,4 +254,13 @@ def register_context_processors(app):
     @app.context_processor
     def inject_current_year():
         """Inject current year into all templates for copyright."""
-        return {'current_year': datetime.now().year} 
+        return {'current_year': datetime.now().year}
+
+    @app.context_processor
+    def inject_timezone():
+        """Expose the viewer's effective timezone name (e.g. for 'times shown in X' hints)."""
+        from app.utils.timezone import get_display_timezone
+        try:
+            return {'display_timezone': get_display_timezone().key}
+        except Exception:
+            return {'display_timezone': 'UTC'} 

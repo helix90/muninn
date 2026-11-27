@@ -35,11 +35,46 @@
                             <strong class="text-gray-700 dark:text-gray-300">Account Created:</strong>
                         </div>
                         <div class="w-2/3">
-                            <span class="text-gray-900 dark:text-gray-100">{{ current_user.created_at.strftime('%Y-%m-%d %H:%M') }}</span>
+                            <span class="text-gray-900 dark:text-gray-100">{{ current_user.created_at|localtime('%Y-%m-%d %H:%M') }}</span>
                         </div>
                     </div>
                 </div>
             </div>
+
+            <!-- Timezone Card -->
+            <div class="bg-white dark:bg-gray-800 rounded-lg shadow-md mb-6">
+                <div class="border-b border-gray-200 dark:border-gray-700 px-6 py-4">
+                    <h4 class="text-xl font-semibold text-gray-900 dark:text-gray-100">Timezone</h4>
+                </div>
+                <div class="px-6 py-6">
+                    <p class="text-sm text-gray-600 dark:text-gray-400 mb-4">
+                        Used to display timestamps and to interpret your agents' cron schedules
+                        (e.g. <code>0 7 * * *</code> runs at 7:00 AM in this timezone).
+                        Currently: <strong>{{ display_timezone }}</strong>.
+                    </p>
+                    <form method="POST" action="{{ url_for('auth.update_timezone') }}" class="flex flex-col sm:flex-row gap-3">
+                        {{ tz_form.hidden_tag() }}
+                        {{ tz_form.timezone(class="flex-1 px-3 py-2 border rounded-md bg-white dark:bg-gray-700 text-gray-900 dark:text-gray-100 border-gray-300 dark:border-gray-600 focus:outline-none focus:ring-2 focus:ring-blue-500 dark:focus:ring-blue-400") }}
+                        {{ tz_form.submit(class="bg-blue-600 dark:bg-blue-500 hover:bg-blue-700 dark:hover:bg-blue-600 text-white font-bold py-2 px-6 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500 dark:focus:ring-blue-400") }}
+                    </form>
+                    <button type="button" id="tz_detect" class="mt-2 text-xs text-blue-600 dark:text-blue-400 hover:underline">
+                        Use my browser's timezone
+                    </button>
+                </div>
+            </div>
+            <script>
+            (function () {
+                var btn = document.getElementById('tz_detect');
+                if (!btn) return;
+                btn.addEventListener('click', function () {
+                    var tz = Intl.DateTimeFormat().resolvedOptions().timeZone;
+                    var sel = document.getElementById('tz-timezone');
+                    if (tz && sel && Array.prototype.some.call(sel.options, function (o) { return o.value === tz; })) {
+                        sel.value = tz;
+                    }
+                });
+            })();
+            </script>
 
             <!-- Change Password Card -->
             <div class="bg-white dark:bg-gray-800 rounded-lg shadow-md">

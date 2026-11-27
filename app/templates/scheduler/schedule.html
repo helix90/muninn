@@ -91,10 +91,10 @@
                         <div class="text-sm text-blue-700 dark:text-blue-300">
                             <p><strong>Cron:</strong> <code class="bg-blue-100 dark:bg-blue-950 px-2 py-1 rounded">{{ job.schedule_cron }}</code></p>
                             {% if job.next_scheduled_run %}
-                            <p><strong>Next Run:</strong> {{ job.next_scheduled_run.strftime('%Y-%m-%d %H:%M:%S UTC') }}</p>
+                            <p><strong>Next Run:</strong> {{ job.next_scheduled_run|localtime('%Y-%m-%d %H:%M:%S %Z') }}</p>
                             {% endif %}
                             {% if job.last_scheduled_run %}
-                            <p><strong>Last Run:</strong> {{ job.last_scheduled_run.strftime('%Y-%m-%d %H:%M:%S UTC') }}</p>
+                            <p><strong>Last Run:</strong> {{ job.last_scheduled_run|localtime('%Y-%m-%d %H:%M:%S %Z') }}</p>
                             {% endif %}
                         </div>
                     </div>

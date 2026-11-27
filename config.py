@@ -66,10 +66,22 @@ class Config:
     # Agent failure reporting window
     AGENT_FAILURE_WINDOW_DAYS = get_env_int('AGENT_FAILURE_WINDOW_DAYS', 7)
 
+    # Default timezone (IANA name, e.g. 'America/New_York').  Used to interpret
+    # cron schedules and to display timestamps; users can override it in
+    # Settings.  Timestamps are always stored in UTC.
+    TIMEZONE = (os.getenv('TIMEZONE') or os.getenv('TZ') or 'UTC').strip()
+
     @staticmethod
     def init_app(app):
         """Initialize application with configuration."""
-        pass
+        from app.utils.timezone import is_valid_timezone, DEFAULT_TIMEZONE
+        tz = app.config.get('TIMEZONE')
+        if not is_valid_timezone(tz):
+            app.logger.warning(
+                f"Invalid TIMEZONE '{tz}' – falling back to {DEFAULT_TIMEZONE}. "
+                "Use an IANA name such as 'America/New_York'."
+            )
+            app.config['TIMEZONE'] = DEFAULT_TIMEZONE
 
 
 class DevelopmentConfig(Config):
@@ -112,6 +124,9 @@ class TestingConfig(Config):
         'max_overflow': 10,       # Allow more overflow connections
         'pool_pre_ping': True,    # Test connections before using
     }
+
+    # Keep tests deterministic regardless of the developer's .env
+    TIMEZONE = 'UTC'
 
     # SMTP defaults for testing (override with env vars if needed)
     SMTP_SERVER = os.getenv('SMTP_SERVER', 'smtp.test.example.com')

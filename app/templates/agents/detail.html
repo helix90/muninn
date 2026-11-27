@@ -29,7 +29,7 @@
                 </div>
                 <div class="flex items-center space-x-4 text-sm text-gray-500 dark:text-gray-400">
                     <span>Type: {{ agent.job_type|replace('_', ' ')|title }}</span>
-                    <span>Created: {{ agent.created_at.strftime('%Y-%m-%d %H:%M') }}</span>
+                    <span>Created: {{ agent.created_at|localtime('%Y-%m-%d %H:%M') }}</span>
                 </div>
             </div>
             <div class="flex space-x-3">
@@ -92,7 +92,8 @@
             <div>
                 <div class="text-sm font-medium text-gray-700 dark:text-gray-300">Schedule</div>
                 <div class="text-sm text-gray-900 dark:text-gray-100 mt-1">
-                    {{ agent.schedule_cron }}
+                    <code>{{ agent.schedule_cron }}</code>
+                    <span class="text-xs text-gray-500 dark:text-gray-400">({{ display_timezone }})</span>
                     {% if agent.schedule_enabled %}
                     <span class="inline-flex items-center px-2 py-0.5 rounded text-xs font-medium bg-green-100 text-green-800 dark:bg-green-900 dark:text-green-200 ml-2">
                         Enabled
@@ -103,6 +104,11 @@
                     </span>
                     {% endif %}
                 </div>
+                {% if agent.schedule_enabled and agent.next_scheduled_run %}
+                <div class="text-xs text-gray-500 dark:text-gray-400 mt-1">
+                    Next run: {{ agent.next_scheduled_run|localtime('%Y-%m-%d %H:%M %Z') }}
+                </div>
+                {% endif %}
             </div>
             {% endif %}
             {% if agent.config %}
@@ -270,7 +276,7 @@
                     {% for run in runs %}
                     <tr>
                         <td class="px-6 py-4 whitespace-nowrap text-sm text-gray-900 dark:text-gray-100">
-                            {{ run.started_at.strftime('%Y-%m-%d %H:%M:%S') }}
+                            {{ run.started_at|localtime('%Y-%m-%d %H:%M:%S') }}
                         </td>
                         <td class="px-6 py-4 whitespace-nowrap text-sm text-gray-500 dark:text-gray-400">
                             {% if run.completed_at %}
@@ -332,7 +338,7 @@
                             Event #{{ event.id }}
                         </div>
                         <div class="text-xs text-gray-500 dark:text-gray-400 mt-1">
-                            {{ event.created_at.strftime('%Y-%m-%d %H:%M:%S') }}
+                            {{ event.created_at|localtime('%Y-%m-%d %H:%M:%S') }}
                         </div>
                     </div>
                     <button onclick="togglePayload({{ event.id }})"

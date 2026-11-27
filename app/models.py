@@ -33,6 +33,7 @@ class User(UserMixin, db.Model):
     updated_at = Column(DateTime, default=func.now(), onupdate=func.now(), nullable=False)
     is_active = Column(Boolean, default=True, nullable=False)
     theme_preference = Column(String(10), nullable=True)  # 'light', 'dark', 'system', or NULL
+    timezone = Column(String(64), nullable=True)  # IANA name; NULL = use system TIMEZONE
     reset_token = Column(String(64), nullable=True, index=True)
     reset_token_expiry = Column(DateTime, nullable=True)
 
@@ -244,10 +245,10 @@ class Job(db.Model):
         
         # Update next run time if scheduling is enabled
         if self.schedule_enabled and self.schedule_cron:
-            from croniter import croniter
-            now = datetime.utcnow()
-            cron = croniter(self.schedule_cron, now)
-            self.next_scheduled_run = cron.get_next(datetime)
+            from app.utils.timezone import next_cron_run, get_user_timezone
+            self.next_scheduled_run = next_cron_run(
+                self.schedule_cron, get_user_timezone(self.user)
+            )
         else:
             self.next_scheduled_run = None
     

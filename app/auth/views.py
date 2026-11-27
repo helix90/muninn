@@ -8,7 +8,7 @@ from flask_login import login_user, logout_user, current_user, login_required
 from app.auth import auth
 from app.auth.forms import (
     LoginForm, RegistrationForm, ChangePasswordForm,
-    ForgotUsernameForm, ForgotPasswordForm, ResetPasswordForm
+    ForgotUsernameForm, ForgotPasswordForm, ResetPasswordForm, TimezoneForm
 )
 from app.extensions import db
 from app.models import User
@@ -158,17 +158,27 @@ def logout():
     return redirect(url_for('auth.login'))
 
 
+def _timezone_form(**kwargs):
+    from flask import current_app
+    return TimezoneForm(
+        system_default=current_app.config.get('TIMEZONE', 'UTC'),
+        prefix='tz',
+        **kwargs,
+    )
+
+
 @auth.route('/settings', methods=['GET', 'POST'])
 @login_required
 def settings():
     """User settings page."""
     form = ChangePasswordForm()
+    tz_form = _timezone_form(data={'timezone': current_user.timezone or ''})
 
     if form.validate_on_submit():
         # Verify current password
         if not current_user.check_password(form.current_password.data):
             flash('Current password is incorrect', 'error')
-            return render_template('auth/settings.html', form=form)
+            return render_template('auth/settings.html', form=form, tz_form=tz_form)
 
         try:
             # Update password
@@ -184,7 +194,45 @@ def settings():
             logger.error(f'Error changing password for user {current_user.username}: {e}')
             flash('An error occurred while changing your password. Please try again.', 'error')
 
-    return render_template('auth/settings.html', form=form)
+    return render_template('auth/settings.html', form=form, tz_form=tz_form)
+
+
+@auth.route('/settings/timezone', methods=['POST'])
+@login_required
+def update_timezone():
+    """Save the user's timezone and re-register their cron schedules in it."""
+    tz_form = _timezone_form()
+    if not tz_form.validate_on_submit():
+        flash('Please choose a valid timezone.', 'error')
+        return redirect(url_for('auth.settings'))
+
+    new_tz = tz_form.timezone.data or None
+    if new_tz == current_user.timezone:
+        flash('Timezone unchanged.', 'info')
+        return redirect(url_for('auth.settings'))
+
+    try:
+        current_user.timezone = new_tz
+        db.session.commit()
+    except Exception as e:
+        db.session.rollback()
+        logger.error(f'Error updating timezone for user {current_user.username}: {e}')
+        flash('Failed to update timezone.', 'error')
+        return redirect(url_for('auth.settings'))
+
+    rescheduled = 0
+    try:
+        from app.scheduler import scheduler
+        rescheduled = scheduler.reschedule_user_jobs(current_user.id)
+    except Exception as e:
+        logger.error(f'Failed to reschedule agents after timezone change: {e}')
+
+    logger.info(f'User {current_user.username} set timezone to {new_tz or "system default"}')
+    msg = f'Timezone set to {new_tz or "system default"}.'
+    if rescheduled:
+        msg += f' {rescheduled} scheduled agent(s) updated.'
+    flash(msg, 'success')
+    return redirect(url_for('auth.settings'))
 
 
 @auth.route('/api/user/theme', methods=['POST'])

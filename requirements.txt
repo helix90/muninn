@@ -20,6 +20,7 @@ beautifulsoup4==4.12.2
 feedparser==6.0.10
 APScheduler==3.10.4
 croniter==2.0.1
+tzdata>=2024.1  # IANA tz database for zoneinfo on slim images
 cryptography==41.0.7
 
 # Agent system dependencies

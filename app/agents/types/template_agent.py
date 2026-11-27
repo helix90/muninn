@@ -5,6 +5,7 @@ Single responsibility: ONLY transforms event data using Jinja2 templates.
 Does NOT fetch or filter data.
 """
 
+import functools
 from datetime import datetime
 from typing import List, Dict, Any
 from jinja2 import Template, TemplateSyntaxError, UndefinedError, Environment
@@ -13,24 +14,32 @@ from app.agents.registry import register_agent
 from app.models import Event
 
 
-def _datetimeformat(value, fmt='%B %-d, %Y at %-I:%M %p'):
-    """Jinja2 filter: parse an ISO datetime string and format it."""
+def _datetimeformat(value, fmt='%B %-d, %Y at %-I:%M %p', tz=None, *, default_tz=None):
+    """Jinja2 filter: parse an ISO datetime string and format it in local time.
+
+    Naive values are treated as UTC (Muninn's timestamp convention) and converted
+    to ``tz`` if given, else the agent owner's timezone (``default_tz``).
+    """
     if not value:
         return ''
     if isinstance(value, str):
         try:
-            value = datetime.fromisoformat(value)
+            value = datetime.fromisoformat(value.replace('Z', '+00:00'))
         except (ValueError, TypeError):
             return value
     if isinstance(value, datetime):
+        target = tz or default_tz
+        if target is not None:
+            from app.utils.timezone import to_local
+            value = to_local(value, target)
         return value.strftime(fmt)
     return value
 
 
-def _make_jinja2_env() -> Environment:
+def _make_jinja2_env(default_tz=None) -> Environment:
     """Return a Jinja2 Environment pre-loaded with all custom filters."""
     env = Environment(finalize=lambda x: x if x is not None else '')
-    env.filters['datetimeformat'] = _datetimeformat
+    env.filters['datetimeformat'] = functools.partial(_datetimeformat, default_tz=default_tz)
     return env
 
 
@@ -197,7 +206,8 @@ class TemplateAgent(TransformAgent):
             # Create environment with proper finalize function
             # This prevents None from being converted to 'None' string,
             # allowing default() filter to work correctly
-            env = _make_jinja2_env()
+            from app.utils.timezone import get_user_timezone_by_id
+            env = _make_jinja2_env(default_tz=get_user_timezone_by_id(self.user_id))
             template = env.from_string(template_str)
             return template.render(**data)
         except UndefinedError as e:
@@ -239,7 +249,9 @@ class TemplateAgent(TransformAgent):
         ]
         schema['jinja2_features'] = {
             'variables': 'Access event payload fields: {{ title }}, {{ user.name }}',
-            'filters': 'Built-in filters: {{ text|upper }}, {{ date|default("N/A") }}',
+            'filters': 'Built-in filters: {{ text|upper }}, {{ date|default("N/A") }}, '
+                       '{{ ts|datetimeformat("%b %-d %-I:%M %p") }} (converted to your timezone; '
+                       'override with datetimeformat(fmt, "Europe/London"))',
             'control': 'Control structures: {% if %}, {% for %}, etc.'
         }
         return schema

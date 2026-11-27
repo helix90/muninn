@@ -223,7 +223,7 @@ class JobScheduler:
         self.scheduler = BackgroundScheduler(
             executors=executors,
             job_defaults=job_defaults,
-            timezone='UTC'
+            timezone=self._system_timezone()
         )
 
         # Add event listeners
@@ -231,6 +231,20 @@ class JobScheduler:
         self.scheduler.add_listener(self._job_error, EVENT_JOB_ERROR)
         self.scheduler.add_listener(self._job_missed, EVENT_JOB_MISSED)
     
+    def _system_timezone(self):
+        """Instance default timezone from app config (TIMEZONE), else UTC."""
+        from app.utils.timezone import resolve_timezone, DEFAULT_TIMEZONE
+        name = (self.app.config.get('TIMEZONE') if self.app else None) or DEFAULT_TIMEZONE
+        return resolve_timezone(name)
+
+    def _job_timezone(self, job):
+        """Timezone a job's cron expression is evaluated in: owner's preference, else system."""
+        from app.utils.timezone import is_valid_timezone, resolve_timezone
+        pref = getattr(getattr(job, 'user', None), 'timezone', None)
+        if pref and is_valid_timezone(pref):
+            return resolve_timezone(pref)
+        return self._system_timezone()
+
     def start(self):
         """Start the scheduler."""
         if self.scheduler and not self.scheduler.running:
@@ -321,7 +335,8 @@ class JobScheduler:
 
             # Schedule the job using module-level function (serializable)
             job_name = f"job_{job_id}"
-            trigger = CronTrigger.from_crontab(cron_expression)
+            tz = self._job_timezone(job)
+            trigger = CronTrigger.from_crontab(cron_expression, timezone=tz)
 
             self.scheduler.add_job(
                 func='app.scheduler.scheduler:execute_scheduled_job',
@@ -335,15 +350,35 @@ class JobScheduler:
             )
             
             # Update job's next scheduled run
-            self._update_next_scheduled_run(job_id, cron_expression)
+            self._update_next_scheduled_run(job_id, cron_expression, tz)
 
-            logger.info(f"Scheduled job {job_id} with cron: {cron_expression} (auto-jitter: 0-60s, rate-limited: 5/sec)")
+            logger.info(f"Scheduled job {job_id} with cron: {cron_expression} [{tz.key}] (auto-jitter: 0-60s, rate-limited: 5/sec)")
             return True
             
         except Exception as e:
             logger.error(f"Failed to schedule job {job_id}: {e}")
             return False
     
+    def reschedule_user_jobs(self, user_id: int) -> int:
+        """Re-register all of a user's cron-scheduled agents (e.g. after a timezone change).
+
+        Returns the number of jobs rescheduled.
+        """
+        if not self.scheduler:
+            return 0
+        from app.models import Job
+        jobs = db.session.query(Job).filter(
+            Job.user_id == user_id,
+            Job.is_active == True,
+            Job.schedule_enabled == True,
+            Job.schedule_cron.isnot(None),
+        ).all()
+        count = 0
+        for job in jobs:
+            if self.schedule_job(job.id, job.schedule_cron, replace_existing=True):
+                count += 1
+        return count
+
     def schedule_interval_job(self, job_id: int, interval_minutes: int,
                             replace_existing: bool = True) -> bool:
         """
@@ -466,17 +501,17 @@ class JobScheduler:
         except Exception:
             return False
     
-    def _update_next_scheduled_run(self, job_id: int, cron_expression: str):
-        """Update the next scheduled run time for a job."""
+    def _update_next_scheduled_run(self, job_id: int, cron_expression: str, tz=None):
+        """Update the next scheduled run time for a job (stored as naive UTC)."""
         try:
             from app.models import Job
+            from app.utils.timezone import next_cron_run
             job = db.session.get(Job, job_id)
             if job:
-                # Calculate next run time
+                # Calculate next run time in the job's timezone
                 now = datetime.utcnow()
-                cron = croniter(cron_expression, now)
-                next_run = cron.get_next(datetime)
-                
+                next_run = next_cron_run(cron_expression, tz or self._job_timezone(job), now)
+
                 job.next_scheduled_run = next_run
                 job.last_scheduled_run = now
                 db.session.commit()

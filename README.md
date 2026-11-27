@@ -135,6 +135,7 @@ All configuration is via environment variables (`.env` file loaded automatically
 | `FLASK_HOST` | Bind address | `0.0.0.0` |
 | `FLASK_PORT` | Port | `5000` |
 | `LOG_LEVEL` | Logging level | `INFO` |
+| `TIMEZONE` | IANA timezone for cron schedules and displayed times (e.g. `America/New_York`). Users can override it in Settings. Storage is always UTC. | `UTC` |
 | `SMTP_SERVER` | SMTP hostname (required for email agents) | — |
 | `SMTP_PORT` | SMTP port | `587` |
 | `SMTP_USE_TLS` | Use STARTTLS | `True` |

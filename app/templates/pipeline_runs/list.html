@@ -36,7 +36,7 @@
                         </a>
                     </td>
                     <td class="px-6 py-4 whitespace-nowrap text-sm text-gray-500 dark:text-gray-400">
-                        {{ run.started_at.strftime('%Y-%m-%d %H:%M:%S') if run.started_at else '-' }}
+                        {{ run.started_at|localtime('%Y-%m-%d %H:%M:%S') if run.started_at else '-' }}
                     </td>
                     <td class="px-6 py-4 whitespace-nowrap text-sm text-gray-500 dark:text-gray-400">
                         {{ duration_s ~ 's' if duration_s is not none else '-' }}

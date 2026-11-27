@@ -149,7 +149,7 @@
                 <div class="bg-blue-50 dark:bg-blue-900 border border-blue-200 dark:border-blue-800 rounded-lg p-4">
                     <h4 class="text-sm font-medium text-blue-800 dark:text-blue-300 mb-2">Tips</h4>
                     <ul class="text-sm text-blue-700 dark:text-blue-300 space-y-1">
-                        <li>• All times are in UTC</li>
+                        <li>• Schedules run in your timezone ({{ display_timezone }}) — change it in <a href="{{ url_for('auth.settings') }}" class="underline">Settings</a></li>
                         <li>• Use online cron expression validators to test your expressions</li>
                         <li>• Be careful with daylight saving time changes</li>
                         <li>• Test your schedule with a short interval first</li>

@@ -73,8 +73,8 @@
                     </td>
                     <td class="px-6 py-4 whitespace-nowrap text-sm text-gray-500 dark:text-gray-400">
                         {% if agent._last_run %}
-                            <span title="{{ agent._last_run.started_at.strftime('%Y-%m-%d %H:%M:%S') }}">
-                                {{ agent._last_run.started_at.strftime('%b %-d, %H:%M') }}
+                            <span title="{{ agent._last_run.started_at|localtime('%Y-%m-%d %H:%M:%S') }}">
+                                {{ agent._last_run.started_at|localtime('%b %-d, %H:%M') }}
                             </span>
                             {% if agent._last_run.status == 'failed' %}
                             <span class="ml-1 text-red-500 dark:text-red-400">✗</span>

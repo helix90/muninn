@@ -141,7 +141,7 @@
       <option value="45">:45</option>
     </select>
 
-    <span class="text-xs text-gray-500 dark:text-gray-400">(server local time)</span>
+    <span class="text-xs text-gray-500 dark:text-gray-400">({{ display_timezone }})</span>
   </div>
 
   <!-- ── Cron expression field (always present; this is what gets submitted) ── -->
@@ -165,6 +165,8 @@
       &nbsp;·&nbsp;
       <a href="{{ url_for('scheduler.cron_help') }}" target="_blank"
          class="text-blue-500 hover:underline">cron reference</a>
+      &nbsp;·&nbsp;
+      Times are in <strong>{{ display_timezone }}</strong>
     </p>
   </div>
 </div>

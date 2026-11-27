@@ -37,10 +37,9 @@ target_metadata = current_app.extensions['migrate'].db.metadata
 
 # Tables that live in the database but are deliberately not modelled:
 #  - apscheduler_jobs: owned and managed by APScheduler's SQLAlchemyJobStore
-#  - job_dependencies, job_logs: legacy tables from migration 001, unused
 # Without this filter, `flask db revision --autogenerate` would emit DROP TABLE
-# for each of them.
-UNMANAGED_TABLES = {'apscheduler_jobs', 'job_dependencies', 'job_logs'}
+# for it.
+UNMANAGED_TABLES = {'apscheduler_jobs'}
 
 
 def include_object(obj, name, type_, reflected, compare_to):

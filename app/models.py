@@ -7,7 +7,7 @@ import hashlib
 import secrets
 from sqlalchemy import (
     Column, Integer, String, Text, Boolean, DateTime,
-    ForeignKey, JSON, Index, CheckConstraint, Float
+    ForeignKey, JSON, Index, CheckConstraint
 )
 from sqlalchemy.dialects.postgresql import JSONB
 from sqlalchemy.orm import relationship, validates
@@ -301,10 +301,6 @@ class JobRun(db.Model):
     started_at = Column(DateTime, default=func.now(), nullable=True)
     completed_at = Column(DateTime, nullable=True)
     error_message = Column(Text, nullable=True)
-    # Legacy metrics columns from migration 001 (unused by the app)
-    execution_time = Column(Float, nullable=True)
-    cpu_usage = Column(Float, nullable=True)
-    memory_usage = Column(Integer, nullable=True)
     
     # Relationships
     job = relationship('Job', back_populates='runs')

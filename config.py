@@ -22,6 +22,12 @@ def get_env_int(key: str, default: int) -> int:
         return default
 
 
+# Timestamps are stored as naive UTC. Columns defaulting to the database's
+# now() would otherwise use the Postgres server's timezone, disagreeing with
+# values written by the app via utcnow() on any non-UTC server.
+DB_CONNECT_ARGS = {'options': '-c timezone=UTC'}
+
+
 class Config:
     """Base configuration class."""
 
@@ -47,6 +53,7 @@ class Config:
     SQLALCHEMY_DATABASE_URI = DATABASE_URL
     SQLALCHEMY_TRACK_MODIFICATIONS = False
     SQLALCHEMY_ENGINE_OPTIONS = {
+        'connect_args': DB_CONNECT_ARGS,
         'pool_size': get_env_int('DB_POOL_SIZE', 10),
         'pool_timeout': get_env_int('DB_POOL_TIMEOUT', 20),
         'pool_recycle': get_env_int('DB_POOL_RECYCLE', 3600),
@@ -95,6 +102,7 @@ class DevelopmentConfig(Config):
 
     # Development database settings
     SQLALCHEMY_ENGINE_OPTIONS = {
+        'connect_args': DB_CONNECT_ARGS,
         'pool_size': 5,
         'pool_timeout': 10,
         'pool_recycle': 1800,
@@ -118,6 +126,7 @@ class TestingConfig(Config):
     DATABASE_URL = os.getenv('TEST_DATABASE_URL', 'postgresql://muninn:muninn_pass@localhost:5432/muninn_test')
     SQLALCHEMY_DATABASE_URI = DATABASE_URL
     SQLALCHEMY_ENGINE_OPTIONS = {
+        'connect_args': DB_CONNECT_ARGS,
         'pool_size': 20,          # Increased for concurrent test execution
         'pool_timeout': 30,       # Increased timeout for concurrent tests
         'pool_recycle': 300,
@@ -148,6 +157,7 @@ class ProductionConfig(Config):
 
     # Production database settings
     SQLALCHEMY_ENGINE_OPTIONS = {
+        'connect_args': DB_CONNECT_ARGS,
         'pool_size': get_env_int('DB_POOL_SIZE', 20),
         'pool_timeout': get_env_int('DB_POOL_TIMEOUT', 30),
         'pool_recycle': get_env_int('DB_POOL_RECYCLE', 3600),

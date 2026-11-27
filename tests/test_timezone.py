@@ -240,3 +240,21 @@ class TestSettingsUI:
         finally:
             if scheduler.scheduler.get_job(f'job_{test_job.id}'):
                 scheduler.scheduler.remove_job(f'job_{test_job.id}')
+
+
+# ── Database session timezone ──────────────────────────────────────────────
+
+class TestDatabaseSessionTimezone:
+    """func.now() defaults must agree with utcnow() whatever the server's timezone."""
+
+    def test_session_timezone_is_utc(self, app):
+        with app.app_context():
+            assert db.session.execute(db.text('SHOW timezone')).scalar() == 'UTC'
+
+    def test_server_default_now_matches_utcnow(self, app):
+        from app.utils.timezone import utcnow
+        with app.app_context():
+            user = User(username='clockcheck', email='clock@example.com', password='password123')
+            db.session.add(user)
+            db.session.commit()
+            assert abs((user.created_at - utcnow()).total_seconds()) < 300

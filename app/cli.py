@@ -203,6 +203,14 @@ def scheduler_status_command():
         click.echo(f'  Running: {scheduler.scheduler.running if scheduler.scheduler else False}')
         if scheduler.scheduler and scheduler.scheduler.state == STATE_PAUSED:
             click.echo('  (paused CLI view of the shared jobstore; the server process executes jobs)')
+
+        from app.services.scheduler_control import get_pause_state
+        state = get_pause_state()
+        if state:
+            click.echo(f"  Scheduled execution: PAUSED since {state.get('since')} "
+                       f"(via {state.get('source')}); resume with `flask scheduler-start`")
+        else:
+            click.echo('  Scheduled execution: active')
         
         if scheduler.scheduler and scheduler.scheduler.running:
             jobs = scheduler.get_scheduled_jobs()
@@ -223,36 +231,42 @@ def scheduler_status_command():
 @click.command('scheduler-start')
 @with_appcontext
 def scheduler_start_command():
-    """Start the scheduler."""
+    """Resume scheduled agent runs server-wide (undoes scheduler-stop)."""
     try:
-        from app.scheduler import scheduler
-        
-        if scheduler.scheduler and scheduler.scheduler.running:
-            click.echo('Scheduler is already running')
-        else:
-            scheduler.start()
-            click.echo('Scheduler started successfully!')
-            
+        from app.services.scheduler_control import get_pause_state, set_paused
+
+        if get_pause_state() is None:
+            click.echo('Scheduled execution is already running.')
+            return
+        set_paused(False, source='cli')
+        click.echo('Scheduled execution resumed. Agents run again at their next scheduled time.')
+
     except Exception as e:
-        click.echo(f'Error starting scheduler: {e}', err=True)
+        click.echo(f'Error resuming scheduled execution: {e}', err=True)
         raise click.Abort()
 
 
 @click.command('scheduler-stop')
 @with_appcontext
 def scheduler_stop_command():
-    """Stop the scheduler."""
+    """Pause scheduled agent runs server-wide until scheduler-start.
+
+    Takes effect for every process using this database, including a running
+    server, and persists across restarts. Manual runs from the UI still work.
+    """
     try:
-        from app.scheduler import scheduler
-        
-        if not scheduler.scheduler or not scheduler.scheduler.running:
-            click.echo('Scheduler is not running')
-        else:
-            scheduler.stop()
-            click.echo('Scheduler stopped successfully!')
-            
+        from app.services.scheduler_control import get_pause_state, set_paused
+
+        state = get_pause_state()
+        if state is not None:
+            click.echo(f"Scheduled execution is already paused (since {state.get('since')}).")
+            return
+        set_paused(True, source='cli')
+        click.echo('Scheduled execution paused. Scheduled runs will be skipped until '
+                   '`flask scheduler-start`.')
+
     except Exception as e:
-        click.echo(f'Error stopping scheduler: {e}', err=True)
+        click.echo(f'Error pausing scheduled execution: {e}', err=True)
         raise click.Abort()
 
 

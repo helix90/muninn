@@ -279,8 +279,12 @@ class SchedulerService:
         try:
             scheduled_jobs = self.scheduler.get_scheduled_jobs()
             
+            from app.services.scheduler_control import get_pause_state
+            pause_state = get_pause_state()
             return {
                 'running': self.scheduler.scheduler.running if self.scheduler.scheduler else False,
+                'paused': pause_state is not None,
+                'paused_since': pause_state.get('since') if pause_state else None,
                 'total_scheduled_jobs': len(scheduled_jobs),
                 'scheduled_jobs': scheduled_jobs
             }

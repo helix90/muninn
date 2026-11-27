@@ -768,3 +768,19 @@ class ApiToken(db.Model):
 
     def __repr__(self):
         return f'<ApiToken {self.name} user={self.user_id}>'
+
+class AppSetting(db.Model):
+    """Instance-wide key/value settings shared by every process (web server, CLI).
+
+    Used for state that must cross process boundaries, e.g. pausing scheduled
+    execution from `flask scheduler-stop`.
+    """
+
+    __tablename__ = 'app_settings'
+
+    key = Column(String(100), primary_key=True)
+    value = Column(JSONB, nullable=True)
+    updated_at = Column(DateTime, default=func.now(), onupdate=func.now(), nullable=False)
+
+    def __repr__(self):
+        return f'<AppSetting {self.key}>'

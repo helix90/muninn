@@ -122,6 +122,13 @@ def execute_scheduled_job(job_id: int):
             return
 
         with scheduler_instance.app.app_context():
+            # Honour `flask scheduler-stop` (checked after jitter so a pause
+            # issued during the delay still applies)
+            from app.services.scheduler_control import is_paused
+            if is_paused():
+                logger.info(f"Scheduled execution paused; skipping job/agent {job_id}")
+                return
+
             # Get job from database
             from app.models import Job
             job = db.session.get(Job, job_id)
@@ -161,6 +168,12 @@ def execute_health_sweep():
         if not scheduler_instance.app:
             return
         with scheduler_instance.app.app_context():
+            # While scheduled runs are paused agents naturally go stale;
+            # sweeping would raise false staleness alerts.
+            from app.services.scheduler_control import is_paused
+            if is_paused():
+                logger.info("Scheduled execution paused; skipping health sweep")
+                return
             from app.services.health_service import sweep_all_agents
             count = sweep_all_agents()
             logger.info(f"Health sweep completed: {count} agents evaluated")

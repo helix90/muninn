@@ -17,10 +17,17 @@
         <h2 class="text-xl font-semibold text-gray-800 dark:text-gray-200 mb-4">Scheduler Status</h2>
         <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
             <div class="text-center">
+                {% if scheduler_status.paused %}
+                <div class="text-2xl font-bold text-yellow-600 dark:text-yellow-500">Paused</div>
+                <div class="text-sm text-gray-600 dark:text-gray-400">
+                    Since {{ scheduler_status.paused_since|localtime('%Y-%m-%d %H:%M %Z') }} · resume with <code>flask scheduler-start</code>
+                </div>
+                {% else %}
                 <div class="text-2xl font-bold {{ 'text-green-600 dark:text-green-500' if scheduler_status.running else 'text-red-600 dark:text-red-500' }}">
                     {{ 'Running' if scheduler_status.running else 'Stopped' }}
                 </div>
                 <div class="text-sm text-gray-600 dark:text-gray-400">Status</div>
+                {% endif %}
             </div>
             <div class="text-center">
                 <div class="text-2xl font-bold text-blue-600 dark:text-blue-500">{{ scheduler_status.total_scheduled_jobs }}</div>

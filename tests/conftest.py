@@ -42,6 +42,7 @@ def _truncate_all_tables():
             conn = conn.execution_options(isolation_level="AUTOCOMMIT")
             # Delete in FK dependency order (children before parents)
             conn.execute(text("""
+                DELETE FROM app_settings;
                 DELETE FROM alert_logs;
                 DELETE FROM delayed_events;
                 DELETE FROM api_tokens;

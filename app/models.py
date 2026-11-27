@@ -7,8 +7,9 @@ import hashlib
 import secrets
 from sqlalchemy import (
     Column, Integer, String, Text, Boolean, DateTime,
-    ForeignKey, JSON, Index, CheckConstraint
+    ForeignKey, JSON, Index, CheckConstraint, Float
 )
+from sqlalchemy.dialects.postgresql import JSONB
 from sqlalchemy.orm import relationship, validates
 from sqlalchemy.sql import func
 from werkzeug.security import generate_password_hash, check_password_hash
@@ -26,8 +27,8 @@ class User(UserMixin, db.Model):
     __tablename__ = 'users'
     
     id = Column(Integer, primary_key=True)
-    username = Column(String(80), unique=True, nullable=False, index=True)
-    email = Column(String(120), unique=True, nullable=False, index=True)
+    username = Column(String(80), unique=True, nullable=False)
+    email = Column(String(120), unique=True, nullable=False)
     password_hash = Column(String(255), nullable=False)
     created_at = Column(DateTime, default=func.now(), nullable=False)
     updated_at = Column(DateTime, default=func.now(), onupdate=func.now(), nullable=False)
@@ -45,8 +46,6 @@ class User(UserMixin, db.Model):
         CheckConstraint('length(username) >= 3', name='username_min_length'),
         CheckConstraint('length(username) <= 80', name='username_max_length'),
         CheckConstraint('length(email) <= 120', name='email_max_length'),
-        Index('idx_users_username_active', 'username', 'is_active'),
-        Index('idx_users_email_active', 'email', 'is_active'),
     )
     
     def __init__(self, username, email, password):
@@ -111,18 +110,18 @@ class Job(db.Model):
     __tablename__ = 'jobs'
     
     id = Column(Integer, primary_key=True)
-    name = Column(String(255), nullable=False, index=True)
-    job_type = Column(String(50), nullable=False, index=True)  # Changed from ENUM to String for agent system flexibility
-    config = Column(JSON, nullable=False, default=dict)
-    user_id = Column(Integer, ForeignKey('users.id'), nullable=False, index=True)
-    scenario_id = Column(Integer, ForeignKey('scenarios.id', ondelete='SET NULL'), nullable=True)
+    name = Column(String(255), nullable=False)
+    job_type = Column(String(100), nullable=False)  # VARCHAR since migration 016 (was an ENUM)
+    config = Column(JSONB, nullable=False, default=dict)
+    user_id = Column(Integer, ForeignKey('users.id', ondelete='CASCADE'), nullable=False)
+    scenario_id = Column(Integer, ForeignKey('scenarios.id', ondelete='SET NULL'), nullable=True, index=True)
     created_at = Column(DateTime, default=func.now(), nullable=False)
     updated_at = Column(DateTime, default=func.now(), onupdate=func.now(), nullable=False)
     is_active = Column(Boolean, default=True, nullable=False)
 
     # Scheduling fields
     description = Column(Text, nullable=True)
-    tags = Column(JSON, nullable=True)
+    tags = Column(JSONB, nullable=True)
     priority = Column(Integer, default=0, nullable=False)
     schedule_cron = Column(String(100), nullable=True)
     schedule_enabled = Column(Boolean, default=False, nullable=False)
@@ -150,10 +149,11 @@ class Job(db.Model):
     __table_args__ = (
         CheckConstraint('length(name) >= 1', name='job_name_min_length'),
         CheckConstraint('length(name) <= 255', name='job_name_max_length'),
-        # Removed length constraints for job_type since it's now an enum
         Index('idx_jobs_user_active', 'user_id', 'is_active'),
-        Index('idx_jobs_type_active', 'job_type', 'is_active'),
-        Index('idx_jobs_created_active', 'created_at', 'is_active'),
+        Index('idx_jobs_type_user', 'job_type', 'user_id'),
+        Index('idx_jobs_next_scheduled_run', 'next_scheduled_run'),
+        Index('idx_jobs_priority', 'priority'),
+        Index('idx_jobs_schedule_enabled', 'schedule_enabled'),
     )
     
     def __init__(self, name, job_type, config, user_id, description=None, tags=None,
@@ -261,7 +261,7 @@ class Scenario(db.Model):
     __tablename__ = 'scenarios'
 
     id = Column(Integer, primary_key=True)
-    user_id = Column(Integer, ForeignKey('users.id', ondelete='CASCADE'), nullable=False)
+    user_id = Column(Integer, ForeignKey('users.id', ondelete='CASCADE'), nullable=False, index=True)
     name = Column(String(100), nullable=False)
     description = Column(Text, nullable=True)
     color = Column(String(7), nullable=True)  # Hex color for UI display
@@ -293,13 +293,17 @@ class JobRun(db.Model):
     __tablename__ = 'job_runs'
     
     id = Column(Integer, primary_key=True)
-    job_id = Column(Integer, ForeignKey('jobs.id'), nullable=False, index=True)
-    status = Column(String(50), nullable=False, index=True)
-    input_data = Column(JSON, nullable=True, default=dict)
-    output_data = Column(JSON, nullable=True, default=dict)
-    started_at = Column(DateTime, default=func.now(), nullable=False)
+    job_id = Column(Integer, ForeignKey('jobs.id', ondelete='CASCADE'), nullable=False)
+    status = Column(String(50), nullable=False)
+    input_data = Column(JSONB, nullable=True, default=dict)
+    output_data = Column(JSONB, nullable=True, default=dict)
+    started_at = Column(DateTime, default=func.now(), nullable=True)
     completed_at = Column(DateTime, nullable=True)
     error_message = Column(Text, nullable=True)
+    # Legacy metrics columns from migration 001 (unused by the app)
+    execution_time = Column(Float, nullable=True)
+    cpu_usage = Column(Float, nullable=True)
+    memory_usage = Column(Integer, nullable=True)
     
     # Relationships
     job = relationship('Job', back_populates='runs')
@@ -311,9 +315,8 @@ class JobRun(db.Model):
             name='valid_job_run_status'
         ),
         CheckConstraint('length(status) <= 50', name='status_max_length'),
-        Index('idx_job_runs_job_status', 'job_id', 'status'),
-        Index('idx_job_runs_status_created', 'status', 'started_at'),
-        Index('idx_job_runs_started_at', 'started_at'),
+        Index('idx_job_runs_job_status_time', 'job_id', 'status', 'started_at'),
+        Index('idx_job_runs_job_time', 'job_id', 'started_at'),
     )
     
     def __init__(self, job_id, status='pending', input_data=None):
@@ -366,15 +369,15 @@ class AgentRun(db.Model):
     __tablename__ = 'agent_runs'
 
     id = Column(Integer, primary_key=True)
-    agent_id = Column(Integer, ForeignKey('jobs.id'), nullable=False, index=True)
-    status = Column(String(50), nullable=False, index=True, default='pending')
+    agent_id = Column(Integer, ForeignKey('jobs.id', ondelete='CASCADE'), nullable=False)
+    status = Column(String(50), nullable=False, default='pending')
     started_at = Column(DateTime, default=func.now(), nullable=False)
     completed_at = Column(DateTime, nullable=True)
     error_message = Column(Text, nullable=True)
     manual = Column(Boolean, default=False, nullable=False)
-    input_event_ids = Column(JSON, nullable=True, default=list)
-    output_event_ids = Column(JSON, nullable=True, default=list)
-    propagation_id = Column(String(36), nullable=True, index=True)
+    input_event_ids = Column(JSONB, nullable=True, default=list)
+    output_event_ids = Column(JSONB, nullable=True, default=list)
+    propagation_id = Column(String(36), nullable=True)
 
     # Relationships
     agent = relationship('Job', foreign_keys=[agent_id], back_populates='agent_runs')
@@ -401,8 +404,8 @@ class JobChain(db.Model):
     __tablename__ = 'job_chains'
     
     id = Column(Integer, primary_key=True)
-    parent_job_id = Column(Integer, ForeignKey('jobs.id'), nullable=False, index=True)
-    child_job_id = Column(Integer, ForeignKey('jobs.id'), nullable=False, index=True)
+    parent_job_id = Column(Integer, ForeignKey('jobs.id', ondelete='CASCADE'), nullable=False)
+    child_job_id = Column(Integer, ForeignKey('jobs.id', ondelete='CASCADE'), nullable=False)
     condition_config = Column(JSON, nullable=True, default=dict)
     created_at = Column(DateTime, default=func.now(), nullable=False)
     
@@ -442,14 +445,14 @@ class Event(db.Model):
     __tablename__ = 'events'
 
     id = Column(Integer, primary_key=True)
-    agent_id = Column(Integer, ForeignKey('jobs.id'), nullable=False, index=True)
-    agent_type = Column(String(50), nullable=False, index=True)
-    user_id = Column(Integer, ForeignKey('users.id'), nullable=False, index=True)
-    payload = Column(JSON, nullable=False, default=dict)
-    event_metadata = Column('metadata', JSON, nullable=False, default=dict)
+    agent_id = Column(Integer, ForeignKey('jobs.id', ondelete='CASCADE'), nullable=False)
+    agent_type = Column(String(50), nullable=False)
+    user_id = Column(Integer, ForeignKey('users.id', ondelete='CASCADE'), nullable=False)
+    payload = Column(JSONB, nullable=False, default=dict)
+    event_metadata = Column('metadata', JSONB, nullable=False, default=dict)
     created_at = Column(DateTime, default=func.now(), nullable=False)
     expires_at = Column(DateTime, nullable=True)
-    propagation_id = Column(String(36), nullable=True, index=True)
+    propagation_id = Column(String(36), nullable=True)
 
     # Relationships
     user = relationship('User')
@@ -520,9 +523,9 @@ class AgentMemory(db.Model):
     __tablename__ = 'agent_memory'
 
     id = Column(Integer, primary_key=True)
-    agent_id = Column(Integer, ForeignKey('jobs.id'), nullable=False, index=True)
+    agent_id = Column(Integer, ForeignKey('jobs.id', ondelete='CASCADE'), nullable=False)
     key = Column(String(255), nullable=False)
-    value = Column(JSON, nullable=False)
+    value = Column(JSONB, nullable=False)
     expires_at = Column(DateTime, nullable=True)
     created_at = Column(DateTime, default=func.now(), nullable=False)
     updated_at = Column(DateTime, default=func.now(), onupdate=func.now(), nullable=False)
@@ -577,9 +580,9 @@ class AgentLink(db.Model):
     __tablename__ = 'agent_links'
 
     id = Column(Integer, primary_key=True)
-    source_agent_id = Column(Integer, ForeignKey('jobs.id'), nullable=False, index=True)
-    target_agent_id = Column(Integer, ForeignKey('jobs.id'), nullable=False, index=True)
-    config = Column(JSON, nullable=True, default=dict)
+    source_agent_id = Column(Integer, ForeignKey('jobs.id', ondelete='CASCADE'), nullable=False)
+    target_agent_id = Column(Integer, ForeignKey('jobs.id', ondelete='CASCADE'), nullable=False)
+    config = Column(JSONB, nullable=True, default=dict)
     created_at = Column(DateTime, default=func.now(), nullable=False)
     is_active = Column(Boolean, default=True, nullable=False)
 
@@ -623,7 +626,7 @@ class Credential(db.Model):
     __tablename__ = 'credentials'
 
     id = Column(Integer, primary_key=True)
-    user_id = Column(Integer, ForeignKey('users.id', ondelete='CASCADE'), nullable=False)
+    user_id = Column(Integer, ForeignKey('users.id', ondelete='CASCADE'), nullable=False, index=True)
     name = Column(String(100), nullable=False)
     description = Column(String(500), nullable=True)
     encrypted_value = Column(Text, nullable=False)
@@ -650,7 +653,7 @@ class AlertLog(db.Model):
     __tablename__ = 'alert_logs'
 
     id = Column(Integer, primary_key=True)
-    agent_id = Column(Integer, ForeignKey('jobs.id', ondelete='CASCADE'), nullable=False, index=True)
+    agent_id = Column(Integer, ForeignKey('jobs.id', ondelete='CASCADE'), nullable=False)
     alert_type = Column(String(50), nullable=False)   # 'failure', 'recovery', 'staleness'
     message = Column(Text, nullable=False)
     sent_at = Column(DateTime, default=func.now(), nullable=False)

@@ -14,13 +14,18 @@ import json
 @click.command('init-db')
 @with_appcontext
 def init_db_command():
-    """Initialize the database."""
+    """Initialize the database by running all migrations.
+
+    Uses Alembic rather than db.create_all() so the schema is recorded in
+    alembic_version and later `flask db upgrade` runs apply cleanly.
+    """
+    from flask_migrate import upgrade
     try:
-        click.echo('Creating database tables...')
-        db.create_all()
-        click.echo('Database tables created successfully!')
+        click.echo('Running database migrations...')
+        upgrade()
+        click.echo('Database initialized successfully!')
     except Exception as e:
-        click.echo(f'Error creating database tables: {e}', err=True)
+        click.echo(f'Error initializing database: {e}', err=True)
         raise click.Abort()
 
 
@@ -42,27 +47,19 @@ def seed_db_command():
         
         # Create sample jobs
         job1 = Job(
-            name='Sample Data Processing Job',
-            job_type='data_processor',
-            config={
-                'input_format': 'csv',
-                'output_format': 'json',
-                'batch_size': 1000
-            },
+            name='Sample RSS Feed',
+            job_type='rss_agent',
+            config={'feed_url': 'https://example.com/feed.xml'},
             user_id=user.id
         )
-        
+
         job2 = Job(
-            name='Email Notification Job',
-            job_type='notifier',
-            config={
-                'email_template': 'default',
-                'recipients': ['user@example.com'],
-                'subject': 'Job completed'
-            },
+            name='Sample Formatter',
+            job_type='template_agent',
+            config={'template': '{{ title }} - {{ link }}', 'output_field': 'formatted'},
             user_id=user.id
         )
-        
+
         db.session.add_all([job1, job2])
         db.session.flush()
         
@@ -108,13 +105,21 @@ def seed_db_command():
 @click.command('reset-db')
 @with_appcontext
 def reset_db_command():
-    """Reset the database (drop all tables and recreate)."""
+    """Reset the database (drop every table and re-run all migrations)."""
     if click.confirm('This will delete ALL data. Are you sure?'):
+        from flask_migrate import upgrade
+        from sqlalchemy import MetaData
         try:
             click.echo('Dropping all database tables...')
-            Base.metadata.drop_all(db.engine)
-            click.echo('Creating fresh database tables...')
-            Base.metadata.create_all(db.engine)
+            # Reflect so non-model tables (alembic_version, apscheduler_jobs,
+            # legacy tables) are dropped too; otherwise migrations can't replay.
+            meta = MetaData()
+            meta.reflect(bind=db.engine)
+            meta.drop_all(bind=db.engine)
+            with db.engine.begin() as conn:
+                conn.execute(text('DROP TYPE IF EXISTS job_type_enum'))
+            click.echo('Re-running migrations...')
+            upgrade()
             click.echo('Database reset successfully!')
         except Exception as e:
             click.echo(f'Error resetting database: {e}', err=True)

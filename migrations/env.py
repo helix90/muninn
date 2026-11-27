@@ -35,6 +35,20 @@ target_metadata = current_app.extensions['migrate'].db.metadata
 # ... etc.
 
 
+# Tables that live in the database but are deliberately not modelled:
+#  - apscheduler_jobs: owned and managed by APScheduler's SQLAlchemyJobStore
+#  - job_dependencies, job_logs: legacy tables from migration 001, unused
+# Without this filter, `flask db revision --autogenerate` would emit DROP TABLE
+# for each of them.
+UNMANAGED_TABLES = {'apscheduler_jobs', 'job_dependencies', 'job_logs'}
+
+
+def include_object(obj, name, type_, reflected, compare_to):
+    """Keep autogenerate away from tables the models don't own."""
+    table = obj if type_ == 'table' else getattr(obj, 'table', None)
+    return getattr(table, 'name', name) not in UNMANAGED_TABLES
+
+
 def get_url():
     """Get database URL from Flask app config."""
     return current_app.config.get("SQLALCHEMY_DATABASE_URI")
@@ -56,6 +70,8 @@ def run_migrations_offline() -> None:
     context.configure(
         url=url,
         target_metadata=target_metadata,
+        include_object=include_object,
+        compare_type=True,
         literal_binds=True,
         dialect_opts={"paramstyle": "named"},
     )
@@ -83,7 +99,10 @@ def run_migrations_online() -> None:
 
     with connectable.connect() as connection:
         context.configure(
-            connection=connection, target_metadata=target_metadata
+            connection=connection,
+            target_metadata=target_metadata,
+            include_object=include_object,
+            compare_type=True,
         )
 
         with context.begin_transaction():

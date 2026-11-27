@@ -183,8 +183,12 @@ def scheduler_status_command():
     try:
         from app.scheduler import scheduler
         
+        from apscheduler.schedulers.base import STATE_PAUSED
+
         click.echo('Scheduler Status:')
         click.echo(f'  Running: {scheduler.scheduler.running if scheduler.scheduler else False}')
+        if scheduler.scheduler and scheduler.scheduler.state == STATE_PAUSED:
+            click.echo('  (paused CLI view of the shared jobstore; the server process executes jobs)')
         
         if scheduler.scheduler and scheduler.scheduler.running:
             jobs = scheduler.get_scheduled_jobs()

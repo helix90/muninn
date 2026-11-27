@@ -305,3 +305,34 @@ class TestErrorHandlers:
         app = create_app('testing')
         # Check that error handler spec exists
         assert app.error_handler_spec is not None
+
+
+class TestSchedulerCliMode:
+    """One-off CLI commands must not run a live scheduler alongside the server."""
+
+    def test_not_cli_when_flag_unset(self, monkeypatch):
+        from app.extensions import _is_one_off_cli_command
+        monkeypatch.delenv('FLASK_RUN_FROM_CLI', raising=False)
+        assert _is_one_off_cli_command() is False
+
+    @pytest.mark.parametrize('command, expected', [
+        ('upgrade', True), ('seed-db', True), ('shell', True), ('run', False),
+    ])
+    def test_cli_command_detection(self, monkeypatch, command, expected):
+        import click
+        from app.extensions import _is_one_off_cli_command
+        monkeypatch.setenv('FLASK_RUN_FROM_CLI', 'true')
+        with click.Context(click.Command(command), info_name=command):
+            assert _is_one_off_cli_command() is expected
+
+    def test_paused_init_attaches_jobstore_without_executing(self, restore_scheduler):
+        from apscheduler.schedulers.base import STATE_PAUSED
+        app = create_app('testing')
+        app.config['TESTING'] = False  # let init_app start it
+        scheduler = restore_scheduler
+        try:
+            scheduler.init_app(app, paused=True)
+            assert scheduler.scheduler.state == STATE_PAUSED
+            assert 'default' in scheduler.scheduler._jobstores
+        finally:
+            scheduler.scheduler.shutdown(wait=False)

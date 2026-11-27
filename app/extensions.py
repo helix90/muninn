@@ -83,10 +83,6 @@ def init_extensions(app):
         raise
 
     try:
-        # Initialize scheduler — but only in the main process, not in the
-        # Werkzeug reloader's monitor process (which also imports the app).
-        # Without this guard, `flask run` spawns two APScheduler instances
-        # that share the same database jobstore and fire every job twice.
         import os
         from app.scheduler import scheduler
         # In debug mode the Werkzeug reloader spawns a monitor process AND a
@@ -95,13 +91,33 @@ def init_extensions(app):
         # WERKZEUG_RUN_MAIN is 'true' only in the worker; it is unset in the
         # monitor. In production (no reloader) it is also unset, so we check
         # app.debug to distinguish the two cases.
-        if not app.debug or os.environ.get('WERKZEUG_RUN_MAIN') == 'true':
+        if app.debug and os.environ.get('WERKZEUG_RUN_MAIN') != 'true':
+            app.logger.info("Scheduler skipped (Werkzeug reloader monitor process)")
+        elif _is_one_off_cli_command():
+            # `flask db upgrade`, `flask seed-db`, ... build the app too. A live
+            # scheduler there would execute due agents alongside the real
+            # server (same jobstore) and query tables before migrations ran.
+            scheduler.init_app(app, paused=True)
+            app.logger.info("Scheduler initialized paused (CLI command)")
+        else:
             scheduler.init_app(app)
             app.logger.info("Scheduler initialized successfully")
-        else:
-            app.logger.info("Scheduler skipped (Werkzeug reloader monitor process)")
     except Exception as e:
         app.logger.error(f"Failed to initialize scheduler: {e}")
         raise
 
     return db, migrate, scheduler 
+
+
+def _is_one_off_cli_command():
+    """True when the app is being loaded by a Flask CLI command other than `flask run`.
+
+    Flask sets FLASK_RUN_FROM_CLI for every `flask ...` invocation and loads the
+    app inside the click context of the command being executed.
+    """
+    import os
+    if os.environ.get('FLASK_RUN_FROM_CLI') != 'true':
+        return False
+    import click
+    ctx = click.get_current_context(silent=True)
+    return ctx is None or ctx.info_name != 'run'

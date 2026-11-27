@@ -18,7 +18,7 @@ def isolated_production(monkeypatch, restore_scheduler):
     from app.scheduler import scheduler
     monkeypatch.setattr(config['production'], 'SQLALCHEMY_DATABASE_URI',
                         config['testing'].SQLALCHEMY_DATABASE_URI)
-    monkeypatch.setattr(scheduler, 'start', lambda: None)
+    monkeypatch.setattr(scheduler, 'start', lambda paused=False: None)
 
 
 class TestAppFactory:

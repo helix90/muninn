@@ -178,8 +178,14 @@ class JobScheduler:
         if app:
             self.init_app(app)
 
-    def init_app(self, app):
-        """Initialize scheduler with Flask app."""
+    def init_app(self, app, paused=False):
+        """Initialize scheduler with Flask app.
+
+        With ``paused=True`` the scheduler is started with its jobstore attached
+        but never executes jobs.  Used for one-off CLI processes (``flask db
+        upgrade``, ``flask seed-db``...) so they can read/write scheduled jobs
+        without running agents alongside the real server.
+        """
         self.app = app
         self.agent_service = AgentService(db.session)
 
@@ -199,7 +205,7 @@ class JobScheduler:
 
         # Start scheduler in production, but not during testing
         if not app.config.get('TESTING', False):
-            self.start()
+            self.start(paused=paused)
 
         # Register cleanup function
         atexit.register(self.shutdown)
@@ -245,12 +251,15 @@ class JobScheduler:
             return resolve_timezone(pref)
         return self._system_timezone()
 
-    def start(self):
-        """Start the scheduler."""
+    def start(self, paused=False):
+        """Start the scheduler (``paused=True``: jobstore only, no execution)."""
         if self.scheduler and not self.scheduler.running:
-            self.scheduler.start()
+            self.scheduler.start(paused=paused)
+            if paused:
+                logger.info("Job scheduler started in paused mode (no jobs will execute)")
+                return
             logger.info("Job scheduler started")
-            
+
             # Load existing scheduled jobs from database
             self._load_scheduled_jobs()
     

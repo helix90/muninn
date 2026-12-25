@@ -125,6 +125,7 @@ class SlackAgent(ActionAgent):
     def get_config_schema(cls) -> Dict[str, Any]:
         schema = super().get_config_schema()
         schema['required_fields'] = ['webhook_url', 'message_template']
+        schema['field_types'] = {'message_template': 'textarea'}
         schema['optional_fields'].extend([
             {
                 'name': 'username',

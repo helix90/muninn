@@ -1110,15 +1110,21 @@ class TestAgentSchedulerIntegration:
                 scheduler.stop()
 
 
-class TestMultiLineEmailBody:
-    """The email body is a multi-line field; its line breaks must survive saving."""
+class TestMultiLineMessageFields:
+    """Message bodies are multi-line fields; their line breaks must survive saving."""
 
     FORM = {'name': 'Mail', 'agent_type': 'email_agent', 'is_active': '1',
             'config_to_email': 'you@example.com', 'config_subject_template': 'Hi'}
 
-    def test_schema_marks_body_as_textarea(self, auth_client):
-        schema = auth_client.get('/agents/api/schema/email_agent').get_json()
-        assert schema['field_types'] == {'body_template': 'textarea'}
+    @pytest.mark.parametrize('agent_type, field', [
+        ('email_agent', 'body_template'),
+        ('slack_agent', 'message_template'),
+        ('telegram_agent', 'message_template'),
+    ])
+    def test_schema_marks_message_as_textarea(self, auth_client, agent_type, field):
+        schema = auth_client.get(f'/agents/api/schema/{agent_type}').get_json()
+        assert field in schema['required_fields']
+        assert schema['field_types'] == {field: 'textarea'}
 
     def test_line_breaks_saved_on_create_and_edit(self, auth_client, db_session):
         from app.models import Job

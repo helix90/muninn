@@ -18,6 +18,17 @@ from app.utils.timezone import utcnow
 logger = logging.getLogger(__name__)
 
 
+def ensure_secret_token(job_type: str, config: Dict[str, Any]) -> Dict[str, Any]:
+    """Return ``config`` with a secret token added if it is for a webhook agent without one.
+
+    For code that stores agents without instantiating them; the webhook
+    endpoint rejects every request to an agent with no stored token.
+    """
+    if job_type == 'webhook_agent' and not config.get('secret_token'):
+        return {**config, 'secret_token': secrets.token_urlsafe(32)}
+    return config
+
+
 @register_agent
 class WebhookAgent(SourceAgent):
     """

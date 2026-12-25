@@ -13,7 +13,6 @@ from app.extensions import db
 from app.models import DataStore, DelayedEvent, Event, Job
 from app.scenarios.export_import import import_scenario
 from app.services.agent_service import AgentService
-from app.services.event_service import EventService
 from app.template_library import catalog
 
 
@@ -192,9 +191,7 @@ def _response(body, content_type):
 class TestTemplatesWork:
     """Bundled templates must have configs their agents accept, and fill in their messages."""
 
-    # 02_webhook_to_slack has the same outdated 'message' key; not covered here.
-    @pytest.mark.parametrize(
-        'slug', [t['slug'] for t in catalog.get_all() if t['slug'] != '02_webhook_to_slack'])
+    @pytest.mark.parametrize('slug', [t['slug'] for t in catalog.get_all()])
     def test_agent_configs_are_valid(self, app, slug):
         for agent in catalog.get_by_slug(slug)['doc']['agents']:
             cls = agent_registry.get_agent_class(agent['job_type'])
@@ -265,19 +262,26 @@ class TestTemplatesWork:
         ({'priority': 'low'}, False),
         ({}, False),
     ])
-    def test_content_router_sends_each_event_one_way(self, db_session, test_user, payload, urgent):
+    def test_content_router_sends_each_event_one_way(
+            self, client, db_session, test_user, payload, urgent):
         jobs = self._import('07_content_router', test_user)
         receiver = jobs['Webhook Receiver']
-        event = Event(
-            agent_id=receiver.id, agent_type='webhook_agent', user_id=test_user.id, metadata={},
-            payload={'title': 'Disk full', 'link': 'https://example.com/1', **payload})
-        db.session.add(event)
-        db.session.commit()
+        url = f"/webhooks/{receiver.id}/{receiver.config['secret_token']}"
+        body = {'title': 'Disk full', 'link': 'https://example.com/1', **payload}
         expected = [('URGENT: Disk full', 'Priority alert: Disk full\n\nhttps://example.com/1')]
-        emails = self._emails_sent_by(
-            lambda: EventService(db.session).propagate_events([event]))
+        emails = self._emails_sent_by(lambda: client.post(url, json=body))
         assert emails == (expected if urgent else [])
         assert db.session.query(DelayedEvent).count() == (0 if urgent else 1)
+
+    def test_webhook_forwarded_to_slack(self, client, db_session, test_user):
+        receiver = self._import('02_webhook_to_slack', test_user)['Webhook Receiver']
+        with patch('app.agents.types.slack_agent.requests.post') as post:
+            post.return_value.status_code = 200
+            resp = client.post(f"/webhooks/{receiver.id}/{receiver.config['secret_token']}",
+                               json={'build': 'passed'})
+        assert resp.status_code == 200
+        assert post.call_args.kwargs['json']['text'] == (
+            '*New event received*\n{\n  "build": "passed"\n}')
 
     def test_imap_message_forwarded_to_telegram(self, db_session, test_user):
         agents = catalog.get_by_slug('08_imap_to_telegram')['doc']['agents']

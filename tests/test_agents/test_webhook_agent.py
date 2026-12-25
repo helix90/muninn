@@ -678,3 +678,69 @@ class TestWebhookConfigSchema:
         )
 
         assert secret_token_field['auto_generate'] == True
+
+
+class TestWebhookPropagation:
+    """Received webhooks are passed on to linked agents."""
+
+    URL = '/webhooks/{}/test_secret_token_12345678'
+
+    def test_propagation_failure_does_not_fail_request(self, client, test_job):
+        """The event is stored, so an error must not make the sender retry."""
+        with patch('app.scheduler.scheduler.scheduler.propagate_event',
+                   side_effect=RuntimeError('boom')):
+            response = client.post(self.URL.format(test_job.id), json={'a': 1})
+        assert response.status_code == 200
+        assert Event.query.filter_by(agent_id=test_job.id).count() == 1
+
+    def test_runs_in_background_when_scheduler_is_running(self, app, client, test_job, test_user):
+        """With a live scheduler and jobstore, the event is delivered by a background thread."""
+        import threading
+        import time
+        from apscheduler.jobstores.sqlalchemy import SQLAlchemyJobStore
+        from apscheduler.schedulers.background import BackgroundScheduler
+        from app.models import AgentLink
+        from app.scheduler.scheduler import scheduler
+
+        slack = Job(name='Slack', job_type='slack_agent', user_id=test_user.id, config={
+            'webhook_url': 'https://hooks.slack.com/x', 'message_template': '{{ title }}'})
+        slack.is_active = True
+        db.session.add(slack)
+        db.session.flush()
+        db.session.add(AgentLink(source_agent_id=test_job.id, target_agent_id=slack.id))
+        db.session.commit()
+
+        threads = []
+
+        def post(url, json, timeout):
+            threads.append((threading.current_thread(), json['text']))
+            return Mock(status_code=200)
+
+        live = BackgroundScheduler(timezone='UTC')
+        live.add_jobstore(SQLAlchemyJobStore(
+            url=app.config['SQLALCHEMY_DATABASE_URI'], tablename='test_apscheduler_jobs'))
+        live.start()
+        try:
+            with patch.object(scheduler, 'scheduler', live), \
+                    patch.object(scheduler, 'app', app), \
+                    patch('app.agents.types.slack_agent.requests.post', side_effect=post):
+                response = client.post(self.URL.format(test_job.id), json={'title': 'hi'})
+                assert response.status_code == 200
+                deadline = time.time() + 10
+                while not threads and time.time() < deadline:
+                    time.sleep(0.05)
+                live.shutdown(wait=True)
+        finally:
+            if live.running:
+                live.shutdown(wait=True)
+        assert [text for _, text in threads] == ['hi']
+        assert threads[0][0] is not threading.current_thread()
+
+
+def test_ensure_secret_token():
+    from app.agents.types.webhook_agent import ensure_secret_token
+    original = {}
+    assert len(ensure_secret_token('webhook_agent', original)['secret_token']) >= 16
+    assert original == {}
+    assert ensure_secret_token('webhook_agent', {'secret_token': 'x'}) == {'secret_token': 'x'}
+    assert ensure_secret_token('rss_agent', {}) == {}

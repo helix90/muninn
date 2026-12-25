@@ -101,7 +101,8 @@ class SlackAgent(ActionAgent):
                 self.log(f'Error sending Slack message: {e}', level='error')
 
     def _build_context(self, event: Event) -> Dict[str, Any]:
-        ctx: Dict[str, Any] = {}
+        # The whole payload is available as 'payload'; a field of that name wins.
+        ctx: Dict[str, Any] = {'payload': event.payload or {}}
         if event.payload:
             ctx.update(event.payload)
         if event.metadata:

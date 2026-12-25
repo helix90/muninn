@@ -1120,11 +1120,18 @@ class TestMultiLineMessageFields:
         ('email_agent', 'body_template'),
         ('slack_agent', 'message_template'),
         ('telegram_agent', 'message_template'),
+        ('jabber_agent', 'message_template'),
     ])
     def test_schema_marks_message_as_textarea(self, auth_client, agent_type, field):
         schema = auth_client.get(f'/agents/api/schema/{agent_type}').get_json()
         assert field in schema['required_fields']
         assert schema['field_types'] == {field: 'textarea'}
+
+    def test_discord_content_is_textarea(self, auth_client):
+        # An optional field, so its type is set on the field itself.
+        schema = auth_client.get('/agents/api/schema/discord_webhook_agent').get_json()
+        types = {f['name']: f['type'] for f in schema['optional_fields']}
+        assert types['content_template'] == 'textarea'
 
     def test_line_breaks_saved_on_create_and_edit(self, auth_client, db_session):
         from app.models import Job

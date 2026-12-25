@@ -5,6 +5,7 @@ Single responsibility: ONLY sends emails via SMTP.
 Does NOT create new events (terminal agent).
 """
 
+import functools
 from typing import List, Dict, Any
 import smtplib
 from email.mime.text import MIMEText
@@ -14,6 +15,18 @@ from app.agents.templating import sandboxed_template
 from app.agents.base import ActionAgent
 from app.agents.registry import register_agent
 from app.models import Event
+from app.utils.timezone import (
+    get_user_timezone_by_id, is_valid_timezone, to_local, utcnow
+)
+
+
+def _today(tz=None, fmt='%A, %B %-d', *, user_id=None):
+    """Template function: the current date, e.g. ``Friday, December 25``.
+
+    Uses the IANA timezone ``tz`` if it is valid, else the agent owner's timezone.
+    """
+    zone = tz if is_valid_timezone(tz) else get_user_timezone_by_id(user_id)
+    return to_local(utcnow(), zone).strftime(fmt)
 
 
 @register_agent
@@ -22,7 +35,8 @@ class EmailAgent(ActionAgent):
     Sends emails via SMTP.
 
     Terminal agent: consumes events but does not create new ones.
-    Uses Jinja2 templates for subject and body.
+    Uses Jinja2 templates for subject and body. Besides the event payload fields,
+    templates can call today(tz=None, fmt='%A, %B %-d') for the current date.
 
     Configuration:
         smtp_server (str): SMTP server hostname
@@ -225,7 +239,9 @@ class EmailAgent(ActionAgent):
             Rendered string
         """
         try:
-            template = sandboxed_template(template_str)
+            template = sandboxed_template(template_str, globals={
+                'today': functools.partial(_today, user_id=self.user_id)
+            })
             return template.render(**data)
         except UndefinedError as e:
             self.log(f'Undefined variable in template: {e}', level='warning')
@@ -322,7 +338,10 @@ class EmailAgent(ActionAgent):
             'SMTP_SERVER, SMTP_PORT, SMTP_USE_TLS, SMTP_USERNAME, SMTP_PASSWORD, SMTP_FROM_EMAIL'
         )
         schema['template_context'] = {
-            'description': 'Templates have access to all event payload fields',
+            'description': (
+                'Templates have access to all event payload fields, plus today() for the '
+                'current date, e.g. {{ today() }} or {{ today(timezone, "%Y-%m-%d") }}'
+            ),
             'example_subject': 'New alert: {{ title }}',
             'example_body': 'Alert: {{ title }}\\n\\nDetails: {{ description }}\\n\\nLink: {{ link }}'
         }

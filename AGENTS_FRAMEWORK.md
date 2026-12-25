@@ -281,6 +281,7 @@ Sends emails via SMTP.
 **Template Variables:**
 - All event payload fields available
 - `{{ title }}`, `{{ link }}`, `{{ content }}`, etc.
+- `{{ today() }}`: current date in the agent owner's timezone, e.g. `Friday, December 25`. Optionally takes a timezone and a strftime format: `{{ today(timezone, "%Y-%m-%d") }}`
 
 #### HTTPPostAgent
 

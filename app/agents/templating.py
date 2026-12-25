@@ -20,6 +20,10 @@ def make_env(**kwargs) -> SandboxedEnvironment:
     return SandboxedEnvironment(**kwargs)
 
 
-def sandboxed_template(source: str):
-    """Sandboxed drop-in for ``jinja2.Template(source)``."""
-    return make_env().from_string(source)
+def sandboxed_template(source: str, globals: dict = None):
+    """Sandboxed drop-in for ``jinja2.Template(source)``.
+
+    ``globals`` are extra names made available to the template; variables passed
+    to ``render()`` take precedence over them.
+    """
+    return make_env().from_string(source, globals=globals)

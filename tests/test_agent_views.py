@@ -1108,3 +1108,26 @@ class TestAgentSchedulerIntegration:
             finally:
                 # Stop the scheduler after the test
                 scheduler.stop()
+
+
+class TestMultiLineEmailBody:
+    """The email body is a multi-line field; its line breaks must survive saving."""
+
+    FORM = {'name': 'Mail', 'agent_type': 'email_agent', 'is_active': '1',
+            'config_to_email': 'you@example.com', 'config_subject_template': 'Hi'}
+
+    def test_schema_marks_body_as_textarea(self, auth_client):
+        schema = auth_client.get('/agents/api/schema/email_agent').get_json()
+        assert schema['field_types'] == {'body_template': 'textarea'}
+
+    def test_line_breaks_saved_on_create_and_edit(self, auth_client, db_session):
+        from app.models import Job
+        auth_client.post('/agents/create', data={
+            **self.FORM, 'config_body_template': '{{ a }}\r\n\r\n{{ b }}'})
+        job = db_session.query(Job).filter_by(name='Mail').one()
+        assert job.config['body_template'] == '{{ a }}\n\n{{ b }}'
+
+        auth_client.post(f'/agents/{job.id}/edit', data={
+            **self.FORM, 'config_body_template': '{{ a }}\r\n{{ b }}'})
+        db_session.refresh(job)
+        assert job.config['body_template'] == '{{ a }}\n{{ b }}'

@@ -1,6 +1,7 @@
 """Tests for the Template Library (Feature 10)."""
 
 import json
+from datetime import timedelta
 from email import message_from_string
 from email.header import decode_header, make_header
 from unittest.mock import MagicMock, patch
@@ -14,6 +15,7 @@ from app.models import DataStore, DelayedEvent, Event, Job
 from app.scenarios.export_import import import_scenario
 from app.services.agent_service import AgentService
 from app.template_library import catalog
+from app.utils.timezone import utcnow
 
 
 class TestCatalog:
@@ -272,6 +274,27 @@ class TestTemplatesWork:
         emails = self._emails_sent_by(lambda: client.post(url, json=body))
         assert emails == (expected if urgent else [])
         assert db.session.query(DelayedEvent).count() == (0 if urgent else 1)
+
+    def test_content_router_releases_delayed_event_to_slack(self, client, db_session, test_user):
+        jobs = self._import('07_content_router', test_user)
+        receiver, delay = jobs['Webhook Receiver'], jobs['Delay 30 min']
+        assert delay.schedule_cron
+        client.post(f"/webhooks/{receiver.id}/{receiver.config['secret_token']}",
+                    json={'title': 'FYI', 'link': 'https://example.com/1', 'priority': 'low'})
+
+        def run_delay():
+            """Run the agent the way the scheduler does; return the Slack messages sent."""
+            with patch('app.agents.types.slack_agent.requests.post') as post:
+                post.return_value.status_code = 200
+                result = AgentService(db.session).run_agent(agent_id=delay.id)
+            assert result['success'], result
+            return [c.kwargs['json']['text'] for c in post.call_args_list]
+
+        assert run_delay() == []  # Not due yet
+        db.session.query(DelayedEvent).update({'release_at': utcnow() - timedelta(minutes=1)})
+        db.session.commit()
+        assert run_delay() == ['*FYI*\nhttps://example.com/1']
+        assert run_delay() == []  # Released only once
 
     def test_webhook_forwarded_to_slack(self, client, db_session, test_user):
         receiver = self._import('02_webhook_to_slack', test_user)['Webhook Receiver']

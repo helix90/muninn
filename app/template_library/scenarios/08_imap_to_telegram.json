@@ -48,7 +48,7 @@
       "config": {
         "bot_token": "{{credential:telegram_bot_token}}",
         "chat_id": "YOUR_CHAT_ID",
-        "message": "*{{payload.subject}}*\n\n{{payload.body}}"
+        "message_template": "*{{ subject }}*\n\n{{ body_text }}"
       },
       "is_active": true,
       "schedule_enabled": false,

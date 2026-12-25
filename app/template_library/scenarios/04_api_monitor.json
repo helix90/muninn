@@ -31,7 +31,7 @@
       "job_type": "filter_agent",
       "config": {
         "rules": [
-          {"field": "status", "type": "equals", "value": "degraded"}
+          {"field": "response_json.status", "type": "equals", "value": "degraded"}
         ]
       },
       "is_active": true,
@@ -44,8 +44,8 @@
       "job_type": "email_agent",
       "config": {
         "to_email": "you@example.com",
-        "subject": "API Alert: status={{payload.status}}",
-        "body": "The monitored API returned status: {{payload.status}}\n\nFull response:\n{{payload | tojson(indent=2)}}"
+        "subject_template": "API Alert: status={{ response_json.status }}",
+        "body_template": "The monitored API returned status: {{ response_json.status }}\n\nFull response:\n{{ response_json | tojson(indent=2) }}"
       },
       "is_active": true,
       "schedule_enabled": false,

@@ -26,9 +26,8 @@
       "name": "Priority Router",
       "job_type": "router_agent",
       "config": {
-        "rules": [
-          {"field": "priority", "operator": "equals", "value": "urgent", "route": "urgent"},
-          {"field": "priority", "operator": "exists", "route": "normal"}
+        "routes": [
+          {"route": "urgent", "rules": [{"field": "priority", "type": "equals", "value": "urgent"}]}
         ],
         "default_route": "normal"
       },
@@ -42,8 +41,8 @@
       "job_type": "email_agent",
       "config": {
         "to_email": "oncall@example.com",
-        "subject": "URGENT: {{payload.title}}",
-        "body": "Priority alert:\n\n{{payload | tojson(indent=2)}}"
+        "subject_template": "URGENT: {{ title }}",
+        "body_template": "Priority alert: {{ title }}\n\n{{ link }}"
       },
       "is_active": true,
       "schedule_enabled": false,
@@ -66,7 +65,35 @@
       "job_type": "slack_agent",
       "config": {
         "webhook_url": "https://hooks.slack.com/services/YOUR/WEBHOOK/URL",
-        "message": "*{{payload.title}}*\n{{payload.link}}"
+        "message_template": "*{{ title }}*\n{{ link }}"
+      },
+      "is_active": true,
+      "schedule_enabled": false,
+      "priority": 0
+    },
+    {
+      "export_id": 5,
+      "name": "Only Urgent",
+      "job_type": "filter_agent",
+      "config": {
+        "rules": [
+          {"field": "priority", "type": "equals", "value": "urgent"}
+        ]
+      },
+      "is_active": true,
+      "schedule_enabled": false,
+      "priority": 0
+    },
+    {
+      "export_id": 6,
+      "name": "Only Non-Urgent",
+      "job_type": "filter_agent",
+      "config": {
+        "rules": [
+          {"field": "priority", "type": "not_equals", "value": "urgent"},
+          {"field": "priority", "type": "not_exists"}
+        ],
+        "match_all": false
       },
       "is_active": true,
       "schedule_enabled": false,
@@ -75,8 +102,10 @@
   ],
   "links": [
     {"source": 0, "target": 1},
-    {"source": 1, "target": 2},
-    {"source": 1, "target": 3},
+    {"source": 1, "target": 5},
+    {"source": 5, "target": 2},
+    {"source": 1, "target": 6},
+    {"source": 6, "target": 3},
     {"source": 3, "target": 4}
   ]
 }

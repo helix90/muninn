@@ -18,7 +18,7 @@
       "job_type": "rss_agent",
       "config": {
         "feed_url": "https://feeds.feedburner.com/example",
-        "max_items": 20
+        "max_entries": 20
       },
       "is_active": true,
       "schedule_enabled": false,
@@ -55,8 +55,8 @@
       "job_type": "email_agent",
       "config": {
         "to_email": "you@example.com",
-        "subject": "Keyword match: {{payload.title}}",
-        "body": "{{payload.title}}\n\n{{payload.link}}"
+        "subject_template": "Keyword match: {{ title }}",
+        "body_template": "{{ title }}\n\n{{ link }}"
       },
       "is_active": true,
       "schedule_enabled": false,

@@ -18,7 +18,7 @@
       "job_type": "rss_agent",
       "config": {
         "feed_url": "https://feeds.feedburner.com/example",
-        "max_items": 10
+        "max_entries": 10
       },
       "is_active": true,
       "schedule_enabled": false,
@@ -42,8 +42,8 @@
       "job_type": "email_agent",
       "config": {
         "to_email": "you@example.com",
-        "subject": "Daily RSS Digest: {{payload.title}}",
-        "body": "{{payload.title}}\n\n{{payload.link}}\n\n{{payload.summary}}"
+        "subject_template": "Daily RSS Digest: {{ title }}",
+        "body_template": "{{ title }}\n\n{{ link }}\n\n{{ summary }}"
       },
       "is_active": true,
       "schedule_enabled": false,

@@ -1,7 +1,7 @@
 {
   "_template_meta": {
     "display_name": "Web Scrape to Data Store",
-    "description": "Fetch a web page, transform the response, and store the result in the key-value DataStore while also emailing a summary. Useful for tracking prices or page content.",
+    "description": "Fetch a web page, extract its title, and store the result in the key-value DataStore while also emailing a summary. Useful for tracking prices or page content.",
     "tags": ["web", "scraping", "datastore", "email"],
     "difficulty": "intermediate",
     "required_credentials": []
@@ -26,10 +26,11 @@
     },
     {
       "export_id": 1,
-      "name": "Data Transformer",
-      "job_type": "template_agent",
+      "name": "Extract Page Title",
+      "job_type": "html_parser_agent",
       "config": {
-        "template": "{\"page_title\": \"{{payload.title}}\", \"fetched_at\": \"{{payload.fetched_at}}\"}"
+        "selectors": {"page_title": "title"},
+        "preserve_original": true
       },
       "is_active": true,
       "schedule_enabled": false,
@@ -41,8 +42,8 @@
       "job_type": "datastore_write_agent",
       "config": {
         "namespace": "scrape_results",
-        "key_template": "{{payload.page_title}}",
-        "value_template": "{{payload.fetched_at}}"
+        "key_template": "{{ page_title }}",
+        "value_template": "{{ event_created_at }}"
       },
       "is_active": true,
       "schedule_enabled": false,
@@ -54,8 +55,8 @@
       "job_type": "email_agent",
       "config": {
         "to_email": "you@example.com",
-        "subject": "Scrape complete: {{payload.page_title}}",
-        "body": "Page title: {{payload.page_title}}\nFetched at: {{payload.fetched_at}}"
+        "subject_template": "Scrape complete: {{ page_title }}",
+        "body_template": "Page title: {{ page_title }}\nURL: {{ url }}\nFetched on: {{ today() }}"
       },
       "is_active": true,
       "schedule_enabled": false,

@@ -51,13 +51,14 @@ def create_agent():
         return jsonify({'error': "'job_type' is required."}), 400
 
     from app.agents.registry import agent_registry
+    from app.agents.types.webhook_agent import ensure_secret_token
     if not agent_registry.is_registered(job_type):
         return jsonify({'error': f"Unknown agent type '{job_type}'."}), 400
 
     job = Job(
         name=name,
         job_type=job_type,
-        config=data.get('config') or {},
+        config=ensure_secret_token(job_type, data.get('config') or {}),
         user_id=g.api_user.id,
         description=data.get('description'),
         scenario_id=data.get('scenario_id'),

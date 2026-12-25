@@ -52,9 +52,11 @@
       "export_id": 3,
       "name": "Delay 30 min",
       "job_type": "delay_agent",
+      "description": "Holds each event for 30 minutes. Held events are released when this agent runs, so enable its schedule (every 5 minutes): edit the agent and save.",
       "config": {
         "delay_minutes": 30
       },
+      "schedule_cron": "*/5 * * * *",
       "is_active": true,
       "schedule_enabled": false,
       "priority": 0

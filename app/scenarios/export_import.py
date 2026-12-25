@@ -13,6 +13,7 @@ from datetime import datetime, timezone
 from typing import Any, Dict, List, Tuple
 
 from app.agents.registry import agent_registry
+from app.agents.types.webhook_agent import ensure_secret_token
 from app.extensions import db
 from app.models import AgentLink, Job, Scenario
 
@@ -283,7 +284,9 @@ def import_scenario(
         job = Job(
             name=agent_def["name"],
             job_type=agent_def["job_type"],
-            config=agent_def.get("config") or {},
+            config=ensure_secret_token(
+                agent_def["job_type"], agent_def.get("config") or {}
+            ),
             user_id=user_id,
             scenario_id=scenario.id,
             description=agent_def.get("description"),

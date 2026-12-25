@@ -31,8 +31,10 @@ class DelayAgent(TransformAgent):
     agent_type = 'delay_agent'
     agent_category = 'transform'
 
-    # Override: this agent is also schedulable so it can flush buffered events
+    # Override: this agent is also schedulable so it can flush buffered events.
+    # Those runs have no input events; run_agent() rejects agents that require it.
     can_be_scheduled = True
+    requires_input = False
 
     def __init__(self, agent_id: int, config: Dict[str, Any], user_id: int, db_session=None):
         raw = config.get('delay_minutes', 0)

@@ -546,6 +546,7 @@ class JabberAgent(ActionAgent):
             'recipient',
             'message_template'
         ]
+        schema['field_types'] = {'message_template': 'textarea'}
         schema['optional_fields'] = [
             {
                 'name': 'server',

@@ -27,7 +27,7 @@
       "job_type": "slack_agent",
       "config": {
         "webhook_url": "https://hooks.slack.com/services/YOUR/WEBHOOK/URL",
-        "message": "*New event received*\n{{payload | tojson(indent=2)}}"
+        "message_template": "*New event received*\n{{ payload | tojson(indent=2) }}"
       },
       "is_active": true,
       "schedule_enabled": false,

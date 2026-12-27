@@ -103,19 +103,29 @@ def receive_webhook(agent_id: int, secret_token: str):
         db.session.add(event)
         db.session.commit()
 
-        current_app.logger.info(f'Webhook received for agent {agent_id}, event {event.id}')
+        event_id = event.id
+        current_app.logger.info(f'Webhook received for agent {agent_id}, event {event_id}')
+
+        # Pass the event on to linked agents. The event is already stored, so a
+        # failure here must not make the sender retry and create a duplicate.
+        try:
+            from app.scheduler.scheduler import scheduler
+            scheduler.propagate_event(event_id)
+        except Exception as e:
+            current_app.logger.error(
+                f'Could not propagate webhook event {event_id}: {e}', exc_info=True)
 
         # Get custom response (if configured)
         response_status = agent_config.get('response_status', 200)
         response_body = agent_config.get('response_body', {
             'status': 'success',
-            'event_id': event.id,
+            'event_id': event_id,
             'message': 'Webhook received'
         })
 
         # Ensure event_id is in response
         if isinstance(response_body, dict) and 'event_id' not in response_body:
-            response_body['event_id'] = event.id
+            response_body['event_id'] = event_id
 
         return jsonify(response_body), response_status
 

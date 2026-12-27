@@ -161,6 +161,29 @@ def execute_scheduled_job(job_id: int):
         logger.error(f"Error executing scheduled job/agent {job_id}: {e}", exc_info=True)
 
 
+def _propagate_event(event_id: int) -> None:
+    """Send a stored event to the agents linked after its source agent."""
+    from app.models import Event
+    from app.services.event_service import EventService
+    event = db.session.get(Event, event_id)
+    if not event:
+        logger.error(f"Event {event_id} not found; nothing to propagate")
+        return
+    EventService(db.session).propagate_events([event])
+
+
+def execute_event_propagation(event_id: int):
+    """Background job: propagate one stored event (module-level so it can be serialized)."""
+    try:
+        if not scheduler.app:
+            logger.error("Scheduler not initialized with Flask app")
+            return
+        with scheduler.app.app_context():
+            _propagate_event(event_id)
+    except Exception as e:
+        logger.error(f"Error propagating event {event_id}: {e}", exc_info=True)
+
+
 def execute_health_sweep():
     """Periodic health sweep — recomputes status for all active agents."""
     try:
@@ -328,6 +351,29 @@ class JobScheduler:
             except Exception as e:
                 logger.error(f"Failed to load scheduled jobs: {e}")
     
+    def propagate_event(self, event_id: int) -> None:
+        """
+        Propagate a stored event downstream without blocking the caller.
+
+        Runs as a one-off job in the persistent jobstore, so it survives a
+        restart. If the scheduler is not running (e.g. in tests), propagates
+        immediately instead.
+
+        Args:
+            event_id: ID of a committed event
+        """
+        if self.scheduler and self.scheduler.running:
+            self.scheduler.add_job(
+                func='app.scheduler.scheduler:execute_event_propagation',
+                args=[event_id],
+                id=f'event_{event_id}',
+                name=f'Propagate event {event_id}',
+                replace_existing=True,
+                misfire_grace_time=None,  # Run however late, e.g. after downtime
+            )
+        else:
+            _propagate_event(event_id)
+
     def schedule_job(self, job_id: int, cron_expression: str,
                     replace_existing: bool = True) -> bool:
         """

@@ -101,7 +101,8 @@ class SlackAgent(ActionAgent):
                 self.log(f'Error sending Slack message: {e}', level='error')
 
     def _build_context(self, event: Event) -> Dict[str, Any]:
-        ctx: Dict[str, Any] = {}
+        # The whole payload is available as 'payload'; a field of that name wins.
+        ctx: Dict[str, Any] = {'payload': event.payload or {}}
         if event.payload:
             ctx.update(event.payload)
         if event.metadata:
@@ -124,6 +125,7 @@ class SlackAgent(ActionAgent):
     def get_config_schema(cls) -> Dict[str, Any]:
         schema = super().get_config_schema()
         schema['required_fields'] = ['webhook_url', 'message_template']
+        schema['field_types'] = {'message_template': 'textarea'}
         schema['optional_fields'].extend([
             {
                 'name': 'username',

@@ -130,7 +130,8 @@ def create_agent():
             for key in request.form:
                 if key.startswith('config_'):
                     config_key = key[7:]  # Remove 'config_' prefix
-                    value = request.form.get(key, '').strip()
+                    # Browsers submit line breaks in multi-line fields as CRLF
+                    value = request.form.get(key, '').replace('\r\n', '\n').strip()
                     if value:
                         # Try to parse as JSON for complex values
                         try:
@@ -250,7 +251,8 @@ def edit_agent(agent_id):
             for key in request.form:
                 if key.startswith('config_'):
                     config_key = key[7:]  # Remove 'config_' prefix
-                    value = request.form.get(key, '').strip()
+                    # Browsers submit line breaks in multi-line fields as CRLF
+                    value = request.form.get(key, '').replace('\r\n', '\n').strip()
                     if value:
                         # Try to parse as JSON for complex values
                         try:

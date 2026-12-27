@@ -315,6 +315,9 @@ class EmailAgent(ActionAgent):
             'subject_template',
             'body_template'
         ]
+        # Form input types for required fields (default: single-line text).
+        # The subject stays single-line: a line break in a header is invalid.
+        schema['field_types'] = {'body_template': 'textarea'}
         schema['optional_fields'] = [
             {
                 'name': 'cc_email',

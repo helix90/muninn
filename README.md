@@ -18,7 +18,7 @@ Named after one of Odin's ravens, Muninn ("memory") keeps watch so you don't hav
 - **Credential vault** — encrypted credential storage with `{{credential:name}}` templating in agent configs; importable/exportable
 - **REST API** — full CRUD for agents, events, and scenarios behind Bearer token auth (`/api/v1/`)
 - **Pipeline trace** — every event propagation gets a UUID so you can follow data through the full agent chain
-- **Template library** — 8 bundled ready-to-import scenario templates from beginner to advanced
+- **Template library** — 11 bundled ready-to-import scenario templates from beginner to advanced
 - **Health dashboard** — per-agent health tracking, consecutive failure counts, and email alerting (`/health/`)
 - **Manual test mode** — run any agent ephemerally against a custom payload before enabling it in production
 - **Human-readable scheduler** — dropdown picker for common schedules ("Daily at 7 AM") alongside full cron expression support

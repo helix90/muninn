@@ -14,6 +14,7 @@ from app.extensions import db
 from app.models import DataStore, DelayedEvent, Event, Job
 from app.scenarios.export_import import import_scenario
 from app.services.agent_service import AgentService
+from app.services.credential_service import CredentialService
 from app.template_library import catalog
 from app.utils.timezone import utcnow
 
@@ -314,3 +315,36 @@ class TestTemplatesWork:
         with patch('app.agents.types.telegram_agent.requests.post') as post:
             TelegramAgent(agent_id=0, config=config, user_id=test_user.id).act([event])
         assert post.call_args.kwargs['json']['text'] == '*Alert: disk*\n\nDisk is full'
+
+    @pytest.mark.parametrize('order', [
+        ('Current Weather', 'Daily Forecast'), ('Daily Forecast', 'Current Weather')])
+    def test_weather_report_combines_both_calls(self, db_session, test_user, order):
+        jobs = self._import('11_daily_weather_report', test_user)
+        CredentialService(db.session).create_credential(
+            test_user.id, 'openweather_key', 'test-key')
+        zone = {'timezone': 'America/New_York', 'timezone_offset': -18000}
+        now = 1798293650  # 2026-12-26 09:00:50 in New York
+        current = {**zone, 'data': [{
+            'dt': now, 'sunrise': now - 6000, 'sunset': now + 27600, 'temp': 6.4,
+            'feels_like': 2.52, 'humidity': 76, 'clouds': 100, 'wind_speed': 6.42,
+            'wind_deg': 129, 'weather': [{'description': 'moderate rain'}]}]}
+        # Yesterday, today, tomorrow: the report must use today's record.
+        daily = {**zone, 'data': [
+            {'dt': now + days * 86400, 'temp': {'min': low, 'max': high}, 'pop': pop}
+            for days, low, high, pop in [(-1, 0, 1, 0), (0, 3.1, 9.7, 0.96), (1, 20, 30, 0.5)]]}
+        urls = []
+
+        def fetch(method, url, **kwargs):
+            urls.append(url)
+            data = current if '/onecall/current?' in url else daily
+            return _response(json.dumps(data), 'application/json')
+
+        with patch('app.agents.types.api_call_agent.requests.request', side_effect=fetch):
+            assert self._run(jobs[order[0]]) == []  # Waits for the other call
+            [(subject, body)] = self._run(jobs[order[1]])
+        assert all('appid=test-key' in url for url in urls)
+        assert subject.startswith('The weather for ') and subject.endswith(' in New York')
+        assert body.startswith('Moderate rain, 44°F (feels like 37°F)\n\n'
+                               'High: 49°F\nLow: 38°F\nChance of rain: 96%\n\n')
+        assert 'Wind: 14 mph from the SE\n' in body
+        assert body.endswith('As of 9:00 AM')

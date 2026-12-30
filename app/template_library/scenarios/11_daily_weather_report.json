@@ -1,0 +1,135 @@
+{
+  "_template_meta": {
+    "display_name": "Daily Weather Report",
+    "description": "Emails a morning weather report from OpenWeather: current conditions plus the day's high, low and chance of rain. Combines two API calls into one message. Requires an OpenWeather One Call API 4.0 key.",
+    "tags": [
+      "weather",
+      "api",
+      "aggregation",
+      "email"
+    ],
+    "difficulty": "intermediate",
+    "required_credentials": [
+      "openweather_key"
+    ]
+  },
+  "schema_version": 1,
+  "scenario": {
+    "name": "Daily Weather Report",
+    "description": "Emails a morning weather report from OpenWeather: current conditions plus the day's high, low and chance of rain. Combines two API calls into one message. Requires an OpenWeather One Call API 4.0 key."
+  },
+  "agents": [
+    {
+      "export_id": 0,
+      "name": "Current Weather",
+      "job_type": "api_call_agent",
+      "config": {
+        "url": "https://api.openweathermap.org/data/4.0/onecall/current?lat=40.7128&lon=-74.0060&units=metric&lang=en&appid={{credential:openweather_key}}",
+        "method": "GET"
+      },
+      "is_active": true,
+      "schedule_enabled": false,
+      "schedule_cron": "55 6 * * *",
+      "priority": 0,
+      "description": "Gets current conditions from OpenWeather. Change lat and lon in the URL to your location, here and in Daily Forecast. Keep units=metric: the report converts to °F and mph."
+    },
+    {
+      "export_id": 1,
+      "name": "Daily Forecast",
+      "job_type": "api_call_agent",
+      "config": {
+        "url": "https://api.openweathermap.org/data/4.0/onecall/timeline/1day?lat=40.7128&lon=-74.0060&units=metric&lang=en&appid={{credential:openweather_key}}",
+        "method": "GET"
+      },
+      "is_active": true,
+      "schedule_enabled": false,
+      "schedule_cron": "0 7 * * *",
+      "priority": 0,
+      "description": "Gets the daily forecast. Change lat and lon to match Current Weather. Scheduled 5 minutes after it so the two results are combined."
+    },
+    {
+      "export_id": 2,
+      "name": "Combine Weather",
+      "job_type": "aggregation_agent",
+      "config": {
+        "window_size": 2,
+        "window_duration_seconds": 3600,
+        "aggregation_mode": "collect_all"
+      },
+      "is_active": true,
+      "schedule_enabled": false,
+      "schedule_cron": null,
+      "priority": 0,
+      "description": "Waits for both API results, then passes them on together."
+    },
+    {
+      "export_id": 3,
+      "name": "Only If Both Arrived",
+      "job_type": "filter_agent",
+      "config": {
+        "rules": [
+          {
+            "field": "event_count",
+            "type": "equals",
+            "value": 2
+          }
+        ]
+      },
+      "is_active": true,
+      "schedule_enabled": false,
+      "schedule_cron": null,
+      "priority": 0,
+      "description": "Skips the report if one of the two API calls failed."
+    },
+    {
+      "export_id": 4,
+      "name": "Weather Report",
+      "job_type": "template_agent",
+      "config": {
+        "template": "{%- set ns = namespace(r=none, daily=none, day=none) -%}\n{%- for e in events -%}\n{%- if e.response_json.data[0].temp is mapping -%}\n{%- set ns.daily = e.response_json.data -%}\n{%- else -%}\n{%- set ns.r = e.response_json -%}\n{%- endif -%}\n{%- endfor -%}\n{%- set r = ns.r -%}\n{%- set d = r.data[0] -%}\n{%- for x in ns.daily or [] -%}\n{%- if (x.dt + r.timezone_offset) // 86400 == (d.dt + r.timezone_offset) // 86400 -%}\n{%- set ns.day = x -%}\n{%- endif -%}\n{%- endfor -%}\n{%- macro f(c) %}{{ (c * 9 / 5 + 32) | round | int }}°F{% endmacro -%}\n{%- macro mph(ms) %}{{ (ms * 2.237) | round | int }} mph{% endmacro -%}\n{%- macro clock(ts) -%}\n{%- set m = ((ts + r.timezone_offset) % 86400) // 60 -%}\n{{ (m // 60) % 12 or 12 }}:{{ '%02d' | format(m % 60) }} {{ 'AM' if m < 720 else 'PM' }}\n{%- endmacro -%}\n{%- set dirs = ['N', 'NE', 'E', 'SE', 'S', 'SW', 'W', 'NW'] -%}\n{{ d.weather[0].description | capitalize }}, {{ f(d.temp) }} (feels like {{ f(d.feels_like) }})\n{%- if ns.day %}\n\nHigh: {{ f(ns.day.temp.max) }}\nLow: {{ f(ns.day.temp.min) }}\nChance of rain: {{ (ns.day['pop'] * 100) | round | int }}%\n{%- endif %}\n\nHumidity: {{ d.humidity }}%\nCloud cover: {{ d.clouds }}%\nWind: {{ mph(d.wind_speed) }} from the {{ dirs[((d.wind_deg + 22.5) // 45) | int % 8] }}{% if d.wind_gust %}, gusting to {{ mph(d.wind_gust) }}{% endif %}\n{%- if d.rain %}\nRain: {{ (d.rain['1h'] / 25.4) | round(2) }} in/hour\n{%- endif %}\n{%- if d.snow %}\nSnow (as water): {{ (d.snow['1h'] / 25.4) | round(2) }} in/hour\n{%- endif %}\n\nSunrise: {{ clock(d.sunrise) }}\nSunset: {{ clock(d.sunset) }}\n{%- if d.alerts %}\n\nWeather alerts in effect: {{ d.alerts | length }}\n{%- endif %}\n\nAs of {{ clock(d.dt) }}"
+      },
+      "is_active": true,
+      "schedule_enabled": false,
+      "schedule_cron": null,
+      "priority": 0,
+      "description": "Writes the report: conditions, high, low, chance of rain, wind, sunrise and sunset. Output lands in 'formatted'."
+    },
+    {
+      "export_id": 5,
+      "name": "Email Report",
+      "job_type": "email_agent",
+      "config": {
+        "to_email": "you@example.com",
+        "subject_template": "The weather for {{ today() }} in New York",
+        "body_template": "{{ formatted }}"
+      },
+      "is_active": true,
+      "schedule_enabled": false,
+      "schedule_cron": null,
+      "priority": 0,
+      "description": "Emails the report. Set to_email, and change the location in the subject."
+    }
+  ],
+  "links": [
+    {
+      "source": 0,
+      "target": 2
+    },
+    {
+      "source": 1,
+      "target": 2
+    },
+    {
+      "source": 2,
+      "target": 3
+    },
+    {
+      "source": 3,
+      "target": 4
+    },
+    {
+      "source": 4,
+      "target": 5
+    }
+  ]
+}

@@ -25,6 +25,12 @@ from app.utils.timezone import utcnow
 logger = logging.getLogger(__name__)
 
 
+def _is_json_content_type(content_type: str) -> bool:
+    """True for application/json and '+json' types such as application/geo+json."""
+    media_type = content_type.split(';')[0].strip().lower()
+    return media_type == 'application/json' or media_type.endswith('+json')
+
+
 @register_agent
 class APICallAgent(SourceAgent):
     """
@@ -202,7 +208,7 @@ class APICallAgent(SourceAgent):
 
             # Try to parse as JSON if content-type indicates JSON
             content_type = response.headers.get('content-type', '').lower()
-            if 'application/json' in content_type:
+            if _is_json_content_type(content_type):
                 try:
                     event_payload['response_json'] = response.json()
                 except json.JSONDecodeError:
